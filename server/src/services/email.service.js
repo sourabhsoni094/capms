@@ -1,0 +1,107 @@
+import nodemailer from 'nodemailer';
+import { env } from '../config/env.js';
+import { logger } from '../config/logger.js';
+
+let transporter;
+
+function getTransporter() {
+  if (transporter) return transporter;
+  if (env.SMTP_HOST) {
+    transporter = nodemailer.createTransport({
+      host: env.SMTP_HOST,
+      port: env.SMTP_PORT,
+      secure: env.SMTP_SECURE,
+      auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
+    });
+  } else {
+    // Dev/test: no SMTP configured -> don't send, log the message instead.
+    transporter = nodemailer.createTransport({ jsonTransport: true });
+  }
+  return transporter;
+}
+
+/** Test hook: last emails sent (only kept outside production). */
+export const outbox = [];
+
+export async function sendEmail({ to, subject, html, text }) {
+  const info = await getTransporter().sendMail({ from: env.MAIL_FROM, to, subject, html, text });
+  if (!env.isProd) {
+    outbox.push({ to, subject, html, text });
+    if (outbox.length > 50) outbox.shift();
+    if (!env.SMTP_HOST) logger.info({ to, subject, text }, 'Email (not sent - SMTP not configured)');
+  }
+  return info;
+}
+
+const layout = (title, body) => `<!doctype html><html><body style="font-family:Arial,sans-serif;background:#f5f6f8;padding:24px">
+<div style="max-width:520px;margin:auto;background:#fff;border-radius:8px;padding:28px">
+<h2 style="margin-top:0;color:#111">${title}</h2>${body}
+<p style="color:#888;font-size:12px;margin-top:28px">If you did not expect this email you can ignore it.</p>
+</div></body></html>`;
+
+const button = (href, label) =>
+  `<p><a href="${href}" style="display:inline-block;background:#2563eb;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">${label}</a></p><p style="font-size:12px;color:#666">Or paste this link into your browser:<br>${href}</p>`;
+
+const escape = (s = '') =>
+  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+export const emails = {
+  passwordReset: ({ to, name, link }) =>
+    sendEmail({
+      to,
+      subject: 'Reset your password',
+      text: `Hi ${name},\n\nReset your password (valid for 15 minutes): ${link}`,
+      html: layout('Reset your password', `<p>Hi ${escape(name)},</p><p>This link is valid for 15 minutes.</p>${button(link, 'Reset password')}`),
+    }),
+  verifyEmail: ({ to, name, link }) =>
+    sendEmail({
+      to,
+      subject: 'Verify your email',
+      text: `Hi ${name},\n\nVerify your email to activate your firm account: ${link}`,
+      html: layout('Verify your email', `<p>Hi ${escape(name)},</p><p>Confirm your email to activate your firm account.</p>${button(link, 'Verify email')}`),
+    }),
+  invite: ({ to, name, companyName, link }) =>
+    sendEmail({
+      to,
+      subject: `You're invited to ${companyName}`,
+      text: `Hi ${name},\n\n${companyName} has invited you. Set your password (valid for 72 hours): ${link}`,
+      html: layout(`Join ${escape(companyName)}`, `<p>Hi ${escape(name)},</p><p>${escape(companyName)} has invited you to their workspace. This link is valid for 72 hours.</p>${button(link, 'Set password')}`),
+    }),
+  twoFactorCode: ({ to, name, code }) =>
+    sendEmail({
+      to,
+      subject: `Your sign-in code: ${code}`,
+      text: `Hi ${name},\n\nYour sign-in code is ${code}. It expires in 10 minutes.`,
+      html: layout('Your sign-in code', `<p>Hi ${escape(name)},</p><p style="font-size:28px;letter-spacing:6px;font-weight:bold">${code}</p><p>It expires in 10 minutes.</p>`),
+    }),
+  passwordChanged: ({ to, name }) =>
+    sendEmail({
+      to,
+      subject: 'Your password was changed',
+      text: `Hi ${name},\n\nYour password was just changed. If this wasn't you, reset it immediately.`,
+      html: layout('Password changed', `<p>Hi ${escape(name)},</p><p>Your password was just changed. If this wasn't you, reset it immediately.</p>`),
+    }),
+  paymentReceived: ({ to, companyName, plan, total, currency, receiptNo, endAt }) =>
+    sendEmail({
+      to,
+      subject: `Payment received - ${receiptNo}`,
+      text: `Thank you, ${companyName}. We received ${currency} ${total} for the ${plan} plan. Your subscription runs until ${new Date(endAt).toDateString()}. Receipt ${receiptNo} is available under Plan & billing.`,
+      html: layout(
+        'Payment received',
+        `<p>Thank you, ${escape(companyName)}.</p><p>We received <strong>${escape(currency)} ${total}</strong> for the <strong>${escape(plan)}</strong> plan.</p><p>Your subscription runs until <strong>${new Date(endAt).toDateString()}</strong>.</p><p>Receipt ${escape(receiptNo)} is available under Plan &amp; billing.</p>`,
+      ),
+    }),
+  planExpiring: ({ to, companyName, plan, daysLeft, endAt, trial }) => {
+    const what = trial ? 'trial' : 'plan';
+    const title = `Your ${what} ends in ${daysLeft} day${daysLeft === 1 ? '' : 's'}`;
+    return sendEmail({
+      to,
+      subject: title,
+      text: `Hi ${companyName}, your ${plan} ${trial ? 'trial' : 'subscription'} ends on ${new Date(endAt).toDateString()}. Renew from Plan & billing to keep access: ${env.CLIENT_URL}/company/plan`,
+      html: layout(
+        title,
+        `<p>Hi ${escape(companyName)},</p><p>Your <strong>${escape(plan || '')}</strong> ${trial ? 'trial' : 'subscription'} ends on <strong>${new Date(endAt).toDateString()}</strong>.</p>${button(`${env.CLIENT_URL}/company/plan`, trial ? 'Choose a plan' : 'Renew now')}`,
+      ),
+    });
+  },
+};
