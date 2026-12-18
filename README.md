@@ -12,8 +12,9 @@ Build order (changed at the owner's request): **Admin panel first, module by mod
 | Admin 1 | Plans (CRUD, modules per plan, limits, activate/deactivate, delete guard) + Coupons | **Done** |
 | Admin 2 | Companies: list, view, activate/suspend, assign/override plan, view-as, usage | **Done** |
 | Admin 3 | Payments & subscriptions (Razorpay interface + mock provider, webhook, expiry job, receipts) | **Done** |
-| Admin 4 | Platform users & roles | Next |
-| Admin 5-7 | System settings, Audit log, Admin dashboard | Planned |
+| Admin 4 | Platform users & roles: staff invites, roles with a permission checklist, user directory | **Done** |
+| Admin 5 | System settings: general, branding, letters, email, payments, file storage, maintenance | **Done** |
+| Admin 6-7 | Audit log, Admin dashboard | Planned |
 | Company, then Employee | Employees/roles, attendance/leave, clients/tasks/calendar, timesheet/billing, payroll, drive, letters | Planned |
 
 ## Repository layout
@@ -104,6 +105,7 @@ Server tests cover login, lockout, refresh rotation and reuse detection, logout 
 | `MONGO_URI` | mongodb://localhost:27017/capms | |
 | `JWT_ACCESS_SECRET` | *required* | At least 32 characters |
 | `JWT_ACCESS_EXPIRES_IN` | 15m | |
+| `SETTINGS_ENCRYPTION_KEY` | falls back to `JWT_ACCESS_SECRET` in development | Encrypts saved SMTP and Razorpay secrets. **Required in production.** If it changes, saved secrets can't be read and must be entered again |
 | `REFRESH_TOKEN_TTL_DAYS` | 7 | |
 | `COOKIE_SECURE` | false | Set `true` behind HTTPS |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_SECURE` | | Empty host = log emails instead of sending |
@@ -116,6 +118,16 @@ Server tests cover login, lockout, refresh rotation and reuse detection, logout 
 | `BILLING_GRACE_DAYS` | 3 | Access continues this long after expiry |
 | `PLATFORM_NAME` / `PLATFORM_LEGAL_NAME` / `PLATFORM_ADDRESS` / `PLATFORM_STATE` / `PLATFORM_GSTIN` | PLATFORM_STATE=Maharashtra | Seller details on receipts; state decides CGST+SGST vs IGST |
 | `RECEIPT_PREFIX` | RCPT | Receipts are numbered `RCPT/<FY>/00001` |
+
+The email, payment, storage, GST, grace period, platform and receipt values above are only defaults: anything saved under **Admin > System Settings** overrides them.
+
+### File storage in `server/.env`
+
+| Var | Default | Notes |
+|---|---|---|
+| `STORAGE_DRIVER` | local | `local` (a folder on the server) or `s3` (AWS S3, Cloudflare R2, MinIO...) |
+| `UPLOAD_DIR` | uploads | Folder for `local`. Relative to `server/`; back it up with the database |
+| `S3_ENDPOINT` / `S3_REGION` / `S3_BUCKET` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` / `S3_FORCE_PATH_STYLE` | S3_REGION=ap-south-1 | Leave the endpoint empty for AWS. Path style is needed for MinIO |
 
 ### `client/.env`
 
@@ -192,6 +204,32 @@ Errors: `{ "success": false, "data": null, "message": "...", "code": "PERMISSION
 - **Suspend** revokes every refresh token of the firm's users; access checks reload the company, so open sessions stop on their next request.
 - **Assign plan** (manual/offline payment, extend expiry) and **extras** (modules, users, clients, storage) recompute the firm's entitlements.
 - **View as company**: returns a 30-minute access token for the firm owner carrying the admin's id. No refresh cookie is issued, so the admin's session is untouched; *Exit view-as*, a reload or expiry returns to the admin. The token is rejected if the admin is deactivated or loses `companies.impersonate`. While viewing as a firm, password, 2FA and sign-out-everywhere are blocked, and every audited action records `impersonatedBy`.
+
+## Platform users & roles
+
+- **Platform staff** are admin users with a platform role (`/api/v1/admin/staff`, `/admin/roles`). An admin **without** a role is the super admin: it has full access and cannot be edited, demoted or deactivated through the API. Never clear a staff member's `roleId` by hand, because that would make them a super admin.
+- **Escalation guard** ([platform.service.js](server/src/services/platform.service.js)): staff can only grant permissions they hold, cannot change their own role or status, and cannot manage people or roles with more access than they have.
+- Any action permission includes the module's `view`. Role changes apply to open sessions on the next request; deactivating someone also revokes their refresh tokens.
+- Deactivating a pending invite kills its link; activating that person again sends a new one. A role can be deleted only when nobody has it.
+- **User directory** (`GET /admin/directory`): read-only search across every firm's users by name, email or firm.
+- Demo staff login after seeding: `meera@capms.local` (Support Executive), same password as the other demo users.
+
+## System settings
+
+- **Admin > System Settings** (`GET /admin/settings`, `PUT /admin/settings/:section`): General, Company details, Branding, Letters, Email, Payments, File storage, Maintenance. Each section is one document in `settings`; until it is saved, the `.env` values apply. `npm run seed` wipes saved settings along with everything else.
+- Server code reads `settings()` from [settings.service.js](server/src/services/settings.service.js), not `env`, for anything on that page. It is cached for 10 seconds, so other API instances pick up a change within that time.
+- **Secrets** (SMTP password, Razorpay key and webhook secrets, storage secret key) are encrypted with AES-256-GCM and never returned; the API only says whether one is saved. In an update, blank keeps a secret and `null` removes it. Changing the SMTP server or username, or the Razorpay key ID, requires entering the secret again.
+- **Email, Payments and File storage are super-admin only**, whatever the staff role allows: whoever controls them could read password-reset emails, redirect payments or reach every file.
+- **Receipts** keep the seller details they were issued with, so later changes to the company details don't rewrite them.
+- **Maintenance mode** returns `503 MAINTENANCE` to everyone except platform admins. Firm sessions are kept and resume afterwards.
+- `GET /settings/public` (no login) gives the client the app name, support contacts, date format, timezone, currency and maintenance notice.
+
+## Files, branding and letters
+
+- **Files** go through `storage` in [storage.service.js](server/src/services/storage.service.js): `put`, `get`, `remove` and `signedUrl` (short-lived links that work without signing in, so check permissions before creating one). Keys are built by the server and are the same on every driver. Switching location does not copy files: copy them with the same keys first, then confirm in the form.
+- **Branding:** main colour (must reach 4.5:1 contrast on white; dark mode derives a lighter shade), footer text, logo, logo for dark backgrounds, tab icon and sign-in picture. Images are checked by content, not name; SVG is refused because it can carry scripts. They are served publicly from `GET /settings/branding/:slot`.
+- **Letter templates** (`/admin/letter-templates`): offer, joining, experience and NOC, each with a built-in default that "Reset to default" restores. Saved HTML is rebuilt by [letterHtml.js](server/src/utils/letterHtml.js) from a short list of tags. Placeholders are listed in [letters.js](packages/shared/src/letters.js); unknown or half-formatted ones are refused. Generating letters for employees comes with the Company Letters module (C14).
+- If `npm install <package> -w server` crashes with `Cannot read properties of null (reading 'location')`, that is an npm bug: add the package to `server/package.json` by hand and run a plain `npm install`.
 
 ## Phase 1 decisions (open for review)
 

@@ -1,19 +1,33 @@
 import { Router } from 'express';
 import {
   assignPlanSchema,
+  BRAND_IMAGES,
   companyOverridesSchema,
   companyStatusSchema,
   couponSchema,
+  invitePlatformUserSchema,
+  LETTER_TYPES,
+  letterTemplateSchema,
   planSchema,
   planStatusSchema,
+  platformRoleSchema,
+  platformUserStatusSchema,
   refundSchema,
   ROLES,
+  SETTINGS_SCHEMAS,
+  testEmailSchema,
+  updatePlatformUserSchema,
 } from '@capms/shared';
 import { z } from 'zod';
 import * as plan from '../controllers/plan.controller.js';
 import * as company from '../controllers/company.controller.js';
 import * as billing from '../controllers/billing.controller.js';
+import * as settings from '../controllers/settings.controller.js';
+import * as files from '../controllers/file.controller.js';
+import * as letter from '../controllers/letter.controller.js';
+import * as platform from '../controllers/platform.controller.js';
 import { authenticate, authorize, requirePermission as can } from '../middlewares/auth.js';
+import { uploadImage } from '../middlewares/upload.js';
 import { validate } from '../middlewares/validate.js';
 import { asyncHandler as h } from '../utils/asyncHandler.js';
 
@@ -51,5 +65,35 @@ r.get('/payments/:id', can('payments.view'), validate(id), h(billing.adminGet));
 r.get('/payments/:id/receipt', can('payments.view'), validate(id), h(billing.receipt));
 r.post('/payments/:id/refund', can('payments.refund'), validate({ ...id, body: refundSchema }), h(billing.adminRefund));
 r.post('/billing/run-jobs', can('payments.edit'), h(billing.runJobsNow));
+
+// Platform staff, their roles, and the read-only cross-company directory.
+r.get('/staff', can('platform_users.view'), h(platform.listStaff));
+r.post('/staff', can('platform_users.create'), validate({ body: invitePlatformUserSchema }), h(platform.inviteStaff));
+r.put('/staff/:id', can('platform_users.edit'), validate({ ...id, body: updatePlatformUserSchema }), h(platform.updateStaff));
+r.patch('/staff/:id/status', can('platform_users.edit'), validate({ ...id, body: platformUserStatusSchema }), h(platform.setStaffStatus));
+r.post('/staff/:id/resend-invite', can('platform_users.create'), validate(id), h(platform.resendStaffInvite));
+
+r.get('/roles', can('platform_users.view'), h(platform.listRoles));
+r.post('/roles', can('platform_users.create'), validate({ body: platformRoleSchema }), h(platform.createRole));
+r.put('/roles/:id', can('platform_users.edit'), validate({ ...id, body: platformRoleSchema }), h(platform.updateRole));
+r.delete('/roles/:id', can('platform_users.delete'), validate(id), h(platform.removeRole));
+
+r.get('/directory', can('platform_users.view'), h(platform.directory));
+
+r.get('/settings', can('system_settings.view'), h(settings.get));
+for (const [section, body] of Object.entries(SETTINGS_SCHEMAS)) {
+  r.put(`/settings/${section}`, can('system_settings.edit'), validate({ body }), h(settings.update(section)));
+}
+r.post('/settings/email/test', can('system_settings.edit'), validate({ body: testEmailSchema }), h(settings.testEmail));
+r.post('/settings/storage/test', can('system_settings.edit'), h(settings.testStorage));
+for (const [slot, { maxMb }] of Object.entries(BRAND_IMAGES)) {
+  r.post(`/settings/branding/${slot}`, can('system_settings.edit'), uploadImage(maxMb), h(files.setBrandImage(slot)));
+  r.delete(`/settings/branding/${slot}`, can('system_settings.edit'), h(files.removeBrandImage(slot)));
+}
+
+const letterType = { params: z.object({ type: z.enum(Object.keys(LETTER_TYPES)) }) };
+r.get('/letter-templates', can('system_settings.view'), h(letter.list));
+r.put('/letter-templates/:type', can('system_settings.edit'), validate({ ...letterType, body: letterTemplateSchema }), h(letter.update));
+r.delete('/letter-templates/:type', can('system_settings.edit'), validate(letterType), h(letter.reset));
 
 export default r;

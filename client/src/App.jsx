@@ -3,7 +3,7 @@ import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { FullScreenLoader, GuestOnly, RequireAuth, RequireFullAccess, RequirePermission, RequireRole } from '@/components/auth/guards';
 import { NAV } from '@/config/navigation';
 import { AdminLayout, AuthLayout, CompanyLayout, EmployeeLayout } from '@/layouts';
-import { refreshSession } from '@/lib/api';
+import { loadPublicSettings, refreshSession } from '@/lib/api';
 import { homePathFor, useAuthStore } from '@/stores/auth';
 import { ForbiddenPage, NotFoundPage } from '@/pages/ErrorPages';
 
@@ -23,6 +23,8 @@ const CouponsPage = lazy(() => import('@/features/admin/plans/CouponsPage'));
 const CompaniesPage = lazy(() => import('@/features/admin/companies/CompaniesPage'));
 const CompanyDetailPage = lazy(() => import('@/features/admin/companies/CompanyDetailPage'));
 const PaymentsPage = lazy(() => import('@/features/admin/payments/PaymentsPage'));
+const SettingsPage = lazy(() => import('@/features/admin/settings/SettingsPage'));
+const UsersPage = lazy(() => import('@/features/admin/users/UsersPage'));
 
 const AuthShell = () => (
   <AuthLayout>
@@ -50,7 +52,8 @@ function RootRedirect() {
 export default function App() {
   // Restore the session from the refresh cookie on first load.
   useEffect(() => {
-    refreshSession().catch(() => {});
+    // Settings first, so the first page already shows the right app name and date format.
+    loadPublicSettings().finally(() => refreshSession().catch(() => {}));
   }, []);
 
   return (
@@ -89,6 +92,12 @@ export default function App() {
               </Route>
               <Route element={<RequirePermission permission="coupons.view" />}>
                 <Route path="coupons" element={<CouponsPage />} />
+              </Route>
+              <Route element={<RequirePermission permission="system_settings.view" />}>
+                <Route path="settings" element={<SettingsPage />} />
+              </Route>
+              <Route element={<RequirePermission permission="platform_users.view" />}>
+                <Route path="users" element={<UsersPage />} />
               </Route>
               <Route element={<RequirePermission permission="payments.view" />}>
                 <Route path="payments" element={<PaymentsPage />} />

@@ -62,3 +62,34 @@
     font-feature-settings: 'cv11', 'ss01';
   }
 }
+
+/* Letters: the editor and previews. Matches what the server keeps when it cleans a letter. */
+@layer components {
+  .letter {
+    @apply text-sm leading-relaxed;
+  }
+  .letter > * + * {
+    margin-top: 0.75rem;
+  }
+  .letter p {
+    min-height: 1.4em; /* empty lines stay visible */
+  }
+  .letter h1 {
+    @apply text-xl font-bold;
+  }
+  .letter h2 {
+    @apply text-lg font-semibold;
+  }
+  .letter h3 {
+    @apply text-base font-semibold;
+  }
+  .letter ul {
+    @apply list-disc pl-6;
+  }
+  .letter ol {
+    @apply list-decimal pl-6;
+  }
+  .letter blockquote {
+    @apply border-l-2 pl-4 italic;
+  }
+}

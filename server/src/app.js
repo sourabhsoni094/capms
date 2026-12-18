@@ -8,7 +8,7 @@ import hpp from 'hpp';
 import { pinoHttp } from 'pino-http';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
-import { contextMiddleware } from './middlewares/context.js';
+import { contextMiddleware, settingsMiddleware } from './middlewares/context.js';
 import { errorHandler, notFound } from './middlewares/error.js';
 import { apiLimiter } from './middlewares/rateLimit.js';
 import routes from './routes/index.js';
@@ -23,6 +23,7 @@ export function createApp() {
   app.use(helmet());
   app.use(cors({ origin: origins, credentials: true }));
   app.use(compression());
+  app.use(settingsMiddleware);
   // Webhooks need the raw body for signature checks, so they go before the JSON parser.
   app.use('/api/v1/webhooks', webhookRoutes);
   app.use(express.json({ limit: '1mb' }));

@@ -29,7 +29,7 @@ export const NAV = {
   admin: [
     { label: 'Dashboard', to: '/admin', icon: Gauge, end: true, ready: true },
     { label: 'Companies', to: '/admin/companies', icon: Building2, permission: 'companies.view', ready: true },
-    { label: 'Users & Roles', to: '/admin/users', icon: UserCog, permission: 'platform_users.view' },
+    { label: 'Users & Roles', to: '/admin/users', icon: UserCog, permission: 'platform_users.view', ready: true },
     { label: 'Plans', to: '/admin/plans', icon: Layers, permission: 'plans.view', ready: true },
     { label: 'Coupons', to: '/admin/coupons', icon: TicketPercent, permission: 'coupons.view', ready: true },
     { label: 'Payments', to: '/admin/payments', icon: CreditCard, permission: 'payments.view', ready: true },
@@ -42,7 +42,7 @@ export const NAV = {
     { label: 'Timesheet', to: '/admin/timesheet', icon: Timer },
     { label: 'Payslips', to: '/admin/payslips', icon: Wallet },
     { section: 'Platform' },
-    { label: 'System Settings', to: '/admin/settings', icon: Settings, permission: 'system_settings.view' },
+    { label: 'System Settings', to: '/admin/settings', icon: Settings, permission: 'system_settings.view', ready: true },
     { label: 'Audit Log', to: '/admin/audit-log', icon: ScrollText, permission: 'audit_log.view' },
   ],
   company: [

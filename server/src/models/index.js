@@ -10,3 +10,5 @@ export { Coupon } from './Coupon.js';
 export { Subscription } from './Subscription.js';
 export { PlanPayment } from './PlanPayment.js';
 export { Counter, nextSequence, financialYear } from './Counter.js';
+export { Setting } from './Setting.js';
+export { LetterTemplate } from './LetterTemplate.js';

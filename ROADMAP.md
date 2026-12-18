@@ -66,25 +66,33 @@ Build order: **Foundation → Admin (module by module) → Company → Employee 
 - [x] Admin Payments page: list, filters, status, refund, CSV export
 - [x] Tests (webhook idempotency, proration, expiry)
 
-### A4: Platform Users & Roles
-- [ ] Platform staff users: invite, edit, activate/deactivate
-- [ ] Platform roles with admin permission checklist
-- [ ] Super admin protected (cannot be removed / demoted)
-- [ ] Cross-company user directory (read-only, search)
-- [ ] Tests
+### A4: Platform Users & Roles ✅
+- [x] Platform staff users: invite, edit, activate/deactivate
+- [x] Platform roles with admin permission checklist
+- [x] Super admin protected (cannot be removed / demoted)
+- [x] Cross-company user directory (read-only, search)
+- [x] Tests
 
-### A5: System Settings
-- [ ] `settings` collection (platform + per-company overrides)
-- [ ] File storage service (S3 / R2 / MinIO, signed URLs), used by logos and later Drive
-- [ ] Brand: app name, logos (light/dark), favicon, primary colour, login image, footer
-- [ ] Platform company details: legal name, address, GSTIN, PAN, contacts, invoice prefix
-- [ ] System: currency, timezone, date format, language
-- [ ] SMTP config + "send test email"
-- [ ] Payment gateway keys (stored encrypted, never sent to client)
-- [ ] Storage config, grace period days, maintenance mode
-- [ ] Letter templates: Offer, Joining, Experience, NOC (rich text editor, sanitised)
-- [ ] Placeholders: `{employee_name}`, `{designation}`, `{department}`, `{joining_date}`, `{salary}`, `{company_name}`, `{company_address}`, `{date}`, `{last_working_date}`
-- [ ] Tests
+### A5: System Settings ✅
+**Part 1: settings**
+- [x] `settings` collection (platform level; saved values override `.env`)
+- [x] General: app name, support contacts, timezone, date format, default currency
+- [x] Platform company details: legal name, address, state, GSTIN, PAN, receipt prefix
+- [x] SMTP config + "send test email"
+- [x] Payment gateway keys (stored encrypted, never sent to client), GST rate, grace period days
+- [x] Maintenance mode
+- [x] Tests (part 1)
+
+**Part 2: files, branding, letters**
+- [x] File storage service (S3 / R2 / MinIO, signed URLs) and its config, used by logos and later Drive
+- [x] Brand: logos (light/dark), favicon, primary colour, login image, footer
+- [x] Letter templates: Offer, Joining, Experience, NOC (rich text editor, sanitised)
+- [x] Placeholders: `{employee_name}`, `{designation}`, `{department}`, `{joining_date}`, `{salary}`, `{company_name}`, `{company_address}`, `{date}`, `{last_working_date}`
+- [x] Tests (part 2)
+
+**Moved or waiting**
+- [ ] Per-company setting overrides: with the Company settings step
+- [ ] Language setting: only once there is a second language to switch to
 
 ### A6: Audit Log
 - [ ] Audit log page: filter by company, user, action, date

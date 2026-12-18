@@ -9,6 +9,7 @@ import { emails } from './email.service.js';
 import { resolvePermissions } from './permission.service.js';
 import * as tokens from './token.service.js';
 import { audit } from './audit.service.js';
+import { settings } from './settings.service.js';
 
 const MIN = 60_000;
 const TTL = {
@@ -22,6 +23,12 @@ const MAX_2FA_ATTEMPTS = 5;
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 12);
 
 const link = (path, token) => `${env.CLIENT_URL}${path}?token=${encodeURIComponent(token)}`;
+
+/** Maintenance mode: everyone except platform admins is kept out. */
+function assertOpen() {
+  const { enabled, message } = settings().maintenance;
+  if (enabled) throw new ApiError(503, message, { code: 'MAINTENANCE' });
+}
 
 /** Create a single-use token, invalidating earlier unused ones of the same type for the user. */
 async function createOneTimeToken(userId, type, extra = {}) {
@@ -72,6 +79,7 @@ export async function assertCanSignIn(user) {
     throw ApiError.forbidden('Your account is inactive. Contact your administrator.', { code: 'USER_INACTIVE' });
   }
   if (user.role === ROLES.ADMIN) return null;
+  assertOpen();
 
   const company = await Company.findById(user.companyId);
   if (!company) throw ApiError.forbidden('Your firm account no longer exists', { code: 'COMPANY_MISSING' });
@@ -228,6 +236,11 @@ export async function refresh(req, res) {
     if (!user) throw ApiError.unauthorized();
     company = await assertCanSignIn(user);
   } catch (err) {
+    // Maintenance is temporary: keep the session so people are still signed in afterwards.
+    if (err.code === 'MAINTENANCE') {
+      tokens.setRefreshCookie(res, result.next.raw, result.next.expiresAt);
+      throw err;
+    }
     await tokens.revokeRefreshToken(result.next.raw);
     tokens.clearRefreshCookie(res);
     throw err;
@@ -307,6 +320,7 @@ export async function setTwoFactor(req, { enabled, password }) {
 }
 
 export async function registerCompany(req, { companyName, name, email, phone, password }) {
+  assertOpen();
   if (await User.exists({ email }).setOptions({ withDeleted: true })) {
     throw ApiError.conflict('An account with this email already exists', { code: 'EMAIL_TAKEN' });
   }
@@ -389,7 +403,8 @@ export async function resendInvite(req, userId) {
   await sendInvite(user, req.company);
 }
 
-async function sendInvite(user, company) {
+/** `company` only needs a name, so platform staff invites can pass the platform itself. */
+export async function sendInvite(user, company) {
   const raw = await createOneTimeToken(user._id, OTT_TYPES.INVITE);
   await emails.invite({ to: user.email, name: user.name, companyName: company.name, link: link('/accept-invite', raw) });
 }

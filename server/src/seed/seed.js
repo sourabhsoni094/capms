@@ -6,7 +6,8 @@ import { requestContext } from '../config/context.js';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { connectDB, disconnectDB } from '../config/db.js';
-import { AuditLog, Company, Counter, Coupon, LoginHistory, OneTimeToken, Plan, PlanPayment, RefreshToken, Role, Subscription, User } from '../models/index.js';
+import { AuditLog, Company, Counter, Coupon, LetterTemplate, LoginHistory, OneTimeToken, Plan, PlanPayment, RefreshToken, Role, Setting, Subscription, User } from '../models/index.js';
+import { loadSettings } from '../services/settings.service.js';
 import { seedBilling } from './seedBilling.js';
 import { computeEntitlements } from '../services/entitlement.service.js';
 
@@ -109,8 +110,9 @@ export async function seed({ wipe = true } = {}) {
     if (env.isProd) throw new Error('Refusing to run the demo seed in production');
     if (wipe) {
       await Promise.all(
-        [User, Company, Role, RefreshToken, OneTimeToken, LoginHistory, AuditLog, Plan, Coupon, Subscription, PlanPayment, Counter].map((M) => M.deleteMany({})),
+        [User, Company, Role, RefreshToken, OneTimeToken, LoginHistory, AuditLog, Plan, Coupon, Subscription, PlanPayment, Counter, Setting, LetterTemplate].map((M) => M.deleteMany({})),
       );
+      await loadSettings();
     }
 
     const admin = await User.create({
@@ -119,6 +121,19 @@ export async function seed({ wipe = true } = {}) {
       password: process.env.SEED_ADMIN_PASSWORD || 'Admin@12345',
       role: ROLES.ADMIN,
       emailVerified: true,
+    });
+
+    // Platform staff with limited roles, to demo the Admin permission checks.
+    const supportRole = await Role.create({
+      name: 'Support Executive', scope: 'platform', description: 'Helps firms; no money or plan changes',
+      permissions: ['companies.view', 'companies.impersonate', 'plans.view', 'payments.view'],
+    });
+    await Role.create({
+      name: 'Accounts', scope: 'platform', description: 'Plan payments and refunds',
+      permissions: ['companies.view', 'payments.view', 'payments.refund', 'payments.export'],
+    });
+    await User.create({
+      name: 'Meera Joshi', email: 'meera@capms.local', password: DEMO_PASSWORD, role: ROLES.ADMIN, roleId: supportRole._id, emailVerified: true, createdBy: admin._id,
     });
 
     const plans = {};
@@ -215,6 +230,7 @@ if (isMain) {
       console.log(`
 Seeded demo data:
   Admin     ${process.env.SEED_ADMIN_EMAIL || 'admin@capms.local'} / ${process.env.SEED_ADMIN_PASSWORD || 'Admin@12345'}
+  Staff     meera@capms.local / ${DEMO_PASSWORD}   (Support Executive, limited admin)
   Company   owner@sharma-ca.test / ${DEMO_PASSWORD}
   Company   owner@iyerpatel.test / ${DEMO_PASSWORD}
   Employee  priya@sharma-ca.test / ${DEMO_PASSWORD}  (Manager)

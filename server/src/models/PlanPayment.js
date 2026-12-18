@@ -43,6 +43,8 @@ const planPaymentSchema = new mongoose.Schema(
     failureReason: { type: String, default: null },
     /** Billing snapshot printed on the receipt. */
     billTo: { name: String, email: String, gstin: String, state: String, address: String },
+    /** Seller snapshot, so later changes in System Settings never alter an issued receipt. */
+    billFrom: { name: String, email: String, legalName: String, address: String, state: String, gstin: String, pan: String },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true },

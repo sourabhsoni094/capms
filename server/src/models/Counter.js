@@ -9,8 +9,11 @@ export async function nextSequence(key) {
   return c.seq;
 }
 
-/** Indian financial year label for a date, e.g. 2026-27 (April-March). */
+const istMonth = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', year: 'numeric', month: 'numeric' });
+
+/** Indian financial year label for a date, e.g. 2026-27 (April-March), by the date in India. */
 export function financialYear(date = new Date()) {
-  const y = date.getMonth() >= 3 ? date.getFullYear() : date.getFullYear() - 1;
+  const p = Object.fromEntries(istMonth.formatToParts(date).map((x) => [x.type, Number(x.value)]));
+  const y = p.month >= 4 ? p.year : p.year - 1;
   return `${y}-${String((y + 1) % 100).padStart(2, '0')}`;
 }

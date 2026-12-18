@@ -5,12 +5,16 @@ import { Dialog } from './dialog';
 /**
  * const confirm = useConfirm();
  * confirm({ title, description, confirmLabel, destructive, onConfirm: async () => ... })
- * render {confirm.dialog} once in the page.
+ * Optional onCancel runs when it is dismissed. Render {confirm.dialog} once in the page.
  */
 export function useConfirm() {
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
-  const close = useCallback(() => !busy && setState(null), [busy]);
+  const close = useCallback(() => {
+    if (busy) return;
+    state?.onCancel?.();
+    setState(null);
+  }, [busy, state]);
 
   const confirm = useCallback((opts) => setState(opts), []);
   confirm.dialog = (

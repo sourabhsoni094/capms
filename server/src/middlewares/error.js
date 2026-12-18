@@ -30,7 +30,8 @@ export function errorHandler(err, req, res, _next) {
     message = 'Malformed JSON body';
   }
 
-  if (status >= 500) {
+  // Deliberate 5xx (maintenance, gateway down) carry a message meant for the user.
+  if (status >= 500 && !err.isOperational) {
     logger.error({ err, path: req.originalUrl }, 'Unhandled error');
     if (env.isProd) message = 'Internal server error';
   }

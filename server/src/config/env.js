@@ -20,8 +20,20 @@ const schema = z.object({
   SMTP_PASS: z.string().optional().default(''),
   SMTP_SECURE: bool.default(false),
   MAIL_FROM: z.string().default('CAPMS <no-reply@capms.local>'),
+  /** Encrypts secrets saved in System Settings. Changing it makes saved secrets unreadable. */
+  SETTINGS_ENCRYPTION_KEY: z.string().min(32, 'SETTINGS_ENCRYPTION_KEY must be at least 32 chars').optional().or(z.literal('')),
+  // File storage: defaults until saved in System Settings.
+  STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+  /** Folder for the local driver. Relative paths start at the server folder. */
+  UPLOAD_DIR: z.string().default('uploads'),
+  S3_ENDPOINT: z.string().optional().default(''),
+  S3_REGION: z.string().default('ap-south-1'),
+  S3_BUCKET: z.string().optional().default(''),
+  S3_ACCESS_KEY_ID: z.string().optional().default(''),
+  S3_SECRET_ACCESS_KEY: z.string().optional().default(''),
+  S3_FORCE_PATH_STYLE: bool.default(false),
   LOG_LEVEL: z.string().optional(),
-  // Billing (moves to System Settings in A5; env remains the fallback)
+  // Billing and platform details: defaults until saved in System Settings.
   PAYMENT_PROVIDER: z.enum(['mock', 'razorpay']).default('mock'),
   RAZORPAY_KEY_ID: z.string().optional().default(''),
   RAZORPAY_KEY_SECRET: z.string().optional().default(''),
@@ -35,6 +47,9 @@ const schema = z.object({
   PLATFORM_STATE: z.string().default('Maharashtra'),
   PLATFORM_GSTIN: z.string().optional().default(''),
   RECEIPT_PREFIX: z.string().default('RCPT'),
+}).refine((e) => e.NODE_ENV !== 'production' || e.SETTINGS_ENCRYPTION_KEY, {
+  path: ['SETTINGS_ENCRYPTION_KEY'],
+  message: 'Required in production',
 });
 
 const parsed = schema.safeParse(process.env);

@@ -1,34 +1,33 @@
 import nodemailer from 'nodemailer';
+import { formatDateIn } from '@capms/shared';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
+import { settings } from './settings.service.js';
 
-let transporter;
-
-function getTransporter() {
-  if (transporter) return transporter;
-  if (env.SMTP_HOST) {
-    transporter = nodemailer.createTransport({
-      host: env.SMTP_HOST,
-      port: env.SMTP_PORT,
-      secure: env.SMTP_SECURE,
-      auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
-    });
-  } else {
-    // Dev/test: no SMTP configured -> don't send, log the message instead.
-    transporter = nodemailer.createTransport({ jsonTransport: true });
-  }
-  return transporter;
+function createTransporter({ host, port, secure, user, pass }) {
+  // Dev/test: no SMTP configured -> don't send, log the message instead.
+  if (!host) return nodemailer.createTransport({ jsonTransport: true });
+  return nodemailer.createTransport({
+    host,
+    port,
+    secure,
+    auth: user ? { user, pass } : undefined,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000,
+  });
 }
 
 /** Test hook: last emails sent (only kept outside production). */
 export const outbox = [];
 
 export async function sendEmail({ to, subject, html, text }) {
-  const info = await getTransporter().sendMail({ from: env.MAIL_FROM, to, subject, html, text });
+  const smtp = settings().email;
+  const info = await createTransporter(smtp).sendMail({ from: { name: smtp.fromName, address: smtp.fromEmail }, to, subject, html, text });
   if (!env.isProd) {
     outbox.push({ to, subject, html, text });
     if (outbox.length > 50) outbox.shift();
-    if (!env.SMTP_HOST) logger.info({ to, subject, text }, 'Email (not sent - SMTP not configured)');
+    if (!smtp.host) logger.info({ to, subject, text }, 'Email (not sent - SMTP not configured)');
   }
   return info;
 }
@@ -36,14 +35,24 @@ export async function sendEmail({ to, subject, html, text }) {
 const layout = (title, body) => `<!doctype html><html><body style="font-family:Arial,sans-serif;background:#f5f6f8;padding:24px">
 <div style="max-width:520px;margin:auto;background:#fff;border-radius:8px;padding:28px">
 <h2 style="margin-top:0;color:#111">${title}</h2>${body}
-<p style="color:#888;font-size:12px;margin-top:28px">If you did not expect this email you can ignore it.</p>
+<p style="color:#888;font-size:12px;margin-top:28px">Sent by ${escape(settings().general.appName)}. If you did not expect this email you can ignore it.${settings().branding.footerText ? `<br>${escape(settings().branding.footerText)}` : ''}</p>
 </div></body></html>`;
 
 const button = (href, label) =>
-  `<p><a href="${href}" style="display:inline-block;background:#2563eb;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">${label}</a></p><p style="font-size:12px;color:#666">Or paste this link into your browser:<br>${href}</p>`;
+  `<p><a href="${href}" style="display:inline-block;background:${settings().branding.primaryColor};color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">${label}</a></p><p style="font-size:12px;color:#666">Or paste this link into your browser:<br>${href}</p>`;
 
 const escape = (s = '') =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+const day = (d) => formatDateIn(d, settings().general);
+
+export const sendTestEmail = (to) =>
+  sendEmail({
+    to,
+    subject: `Test email from ${settings().general.appName}`,
+    text: 'Your email settings work.',
+    html: layout('It works', '<p>Your email settings work.</p>'),
+  });
 
 export const emails = {
   passwordReset: ({ to, name, link }) =>
@@ -85,10 +94,10 @@ export const emails = {
     sendEmail({
       to,
       subject: `Payment received - ${receiptNo}`,
-      text: `Thank you, ${companyName}. We received ${currency} ${total} for the ${plan} plan. Your subscription runs until ${new Date(endAt).toDateString()}. Receipt ${receiptNo} is available under Plan & billing.`,
+      text: `Thank you, ${companyName}. We received ${currency} ${total} for the ${plan} plan. Your subscription runs until ${day(endAt)}. Receipt ${receiptNo} is available under Plan & billing.`,
       html: layout(
         'Payment received',
-        `<p>Thank you, ${escape(companyName)}.</p><p>We received <strong>${escape(currency)} ${total}</strong> for the <strong>${escape(plan)}</strong> plan.</p><p>Your subscription runs until <strong>${new Date(endAt).toDateString()}</strong>.</p><p>Receipt ${escape(receiptNo)} is available under Plan &amp; billing.</p>`,
+        `<p>Thank you, ${escape(companyName)}.</p><p>We received <strong>${escape(currency)} ${total}</strong> for the <strong>${escape(plan)}</strong> plan.</p><p>Your subscription runs until <strong>${day(endAt)}</strong>.</p><p>Receipt ${escape(receiptNo)} is available under Plan &amp; billing.</p>`,
       ),
     }),
   planExpiring: ({ to, companyName, plan, daysLeft, endAt, trial }) => {
@@ -97,10 +106,10 @@ export const emails = {
     return sendEmail({
       to,
       subject: title,
-      text: `Hi ${companyName}, your ${plan} ${trial ? 'trial' : 'subscription'} ends on ${new Date(endAt).toDateString()}. Renew from Plan & billing to keep access: ${env.CLIENT_URL}/company/plan`,
+      text: `Hi ${companyName}, your ${plan} ${trial ? 'trial' : 'subscription'} ends on ${day(endAt)}. Renew from Plan & billing to keep access: ${env.CLIENT_URL}/company/plan`,
       html: layout(
         title,
-        `<p>Hi ${escape(companyName)},</p><p>Your <strong>${escape(plan || '')}</strong> ${trial ? 'trial' : 'subscription'} ends on <strong>${new Date(endAt).toDateString()}</strong>.</p>${button(`${env.CLIENT_URL}/company/plan`, trial ? 'Choose a plan' : 'Renew now')}`,
+        `<p>Hi ${escape(companyName)},</p><p>Your <strong>${escape(plan || '')}</strong> ${trial ? 'trial' : 'subscription'} ends on <strong>${day(endAt)}</strong>.</p>${button(`${env.CLIENT_URL}/company/plan`, trial ? 'Choose a plan' : 'Renew now')}`,
       ),
     });
   },

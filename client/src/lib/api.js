@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { useAuthStore } from '@/stores/auth';
+import { useSettingsStore } from '@/stores/settings';
 
 const baseURL = import.meta.env.VITE_API_URL || '/api/v1';
 
@@ -7,6 +8,13 @@ export const api = axios.create({ baseURL, withCredentials: true, timeout: 30_00
 
 // Bare instance for refresh so it never goes through the 401 interceptor.
 const refreshClient = axios.create({ baseURL, withCredentials: true, timeout: 15_000 });
+
+/** App name, date format, support contacts and maintenance notice. Defaults stay if it fails. */
+export const loadPublicSettings = () =>
+  refreshClient.get('/settings/public', { timeout: 5_000 }).then(
+    (r) => useSettingsStore.getState().apply(r.data.data),
+    () => {},
+  );
 
 let refreshPromise = null;
 
@@ -59,6 +67,11 @@ api.interceptors.response.use(
     }
     // Account or firm switched off mid-session: sign out locally.
     if (status === 403 && ['USER_INACTIVE', 'COMPANY_SUSPENDED', 'COMPANY_MISSING'].includes(data?.code)) {
+      useAuthStore.getState().clear();
+    }
+    // Maintenance started mid-session: back to the sign-in page, which shows the notice.
+    if (data?.code === 'MAINTENANCE' && useAuthStore.getState().user?.role !== 'admin') {
+      await loadPublicSettings();
       useAuthStore.getState().clear();
     }
     if (status === 403 && data?.code === 'PLAN_EXPIRED') {

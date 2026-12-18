@@ -44,6 +44,7 @@ services:
       mongo: { condition: service_healthy }
     volumes:
       - ./server/src:/app/server/src
+      - uploads:/app/server/uploads
       - ./packages/shared/src:/app/packages/shared/src
 
   client:
@@ -59,3 +60,4 @@ services:
 volumes:
   mongo-data:
   minio-data:
+  uploads:

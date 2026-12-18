@@ -1,4 +1,5 @@
 import { Badge } from '@/components/ui/badge';
+import { formatDate } from '@/lib/utils';
 
 const STATUS = {
   active: ['Active', 'success'],
@@ -34,7 +35,7 @@ export function daysUntil(date) {
 export function ExpiryText({ date }) {
   const d = daysUntil(date);
   if (d === null) return <span className="text-muted-foreground">-</span>;
-  const formatted = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(date));
+  const formatted = formatDate(date);
   if (d < 0) return <span className="text-destructive">{formatted} ({-d}d ago)</span>;
   if (d <= 14) return <span className="text-amber-600 dark:text-amber-400">{formatted} ({d}d left)</span>;
   return <span>{formatted}</span>;

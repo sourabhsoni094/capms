@@ -15,6 +15,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { errorMessage } from '@/lib/api';
 import { fieldProps, useZodForm } from '@/features/auth/useZodForm';
+import { useSettingsStore } from '@/stores/settings';
 import { plansApi } from './api';
 
 const EMPTY = {
@@ -47,7 +48,7 @@ export default function PlanFormPage() {
     enabled: isEdit,
   });
 
-  const form = useZodForm(planSchema, { defaultValues: EMPTY });
+  const form = useZodForm(planSchema, { defaultValues: { ...EMPTY, currency: useSettingsStore.getState().currency } });
   const { errors } = form.formState;
   useEffect(() => {
     if (plan) form.reset(pick(plan));

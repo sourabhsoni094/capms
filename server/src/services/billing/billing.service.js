@@ -1,5 +1,4 @@
 import { ROLES } from '@capms/shared';
-import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
 import { requestContext } from '../../config/context.js';
 import { Company, Coupon, financialYear, nextSequence, Plan, PlanPayment, Subscription, User } from '../../models/index.js';
@@ -7,18 +6,11 @@ import { ApiError } from '../../utils/ApiError.js';
 import { audit } from '../audit.service.js';
 import { emails } from '../email.service.js';
 import { syncCompany } from '../entitlement.service.js';
+import { ensureSettings, platformInfo, settings } from '../settings.service.js';
 import { addCycle, classifyChange, quote as priceQuote, round2 } from './pricing.js';
-import { getProvider } from './providers/index.js';
+import { gatewayConfig, getProvider } from './providers/index.js';
 
 const DAY = 86_400_000;
-
-export const platformInfo = () => ({
-  name: env.PLATFORM_NAME,
-  legalName: env.PLATFORM_LEGAL_NAME,
-  address: env.PLATFORM_ADDRESS,
-  state: env.PLATFORM_STATE,
-  gstin: env.PLATFORM_GSTIN,
-});
 
 /* ------------------------------------------------------------------ */
 /* Company snapshot                                                    */
@@ -33,7 +25,7 @@ export async function applyToCompany(companyId, sub, plan) {
   company.subscriptionStatus = sub ? sub.status : 'none';
   company.planExpiresAt = sub ? sub.endAt : null;
   company.billingCycle = sub ? sub.billingCycle : company.billingCycle;
-  company.graceDays = env.BILLING_GRACE_DAYS;
+  company.graceDays = settings().payments.graceDays;
   await syncCompany(company, p);
   await company.save();
   return company;
@@ -75,7 +67,7 @@ export async function getState(req) {
           billingCycle: sub.billingCycle,
           startAt: sub.startAt,
           endAt: sub.endAt,
-          graceEndsAt: new Date(new Date(sub.endAt).getTime() + env.BILLING_GRACE_DAYS * DAY),
+          graceEndsAt: new Date(new Date(sub.endAt).getTime() + settings().payments.graceDays * DAY),
           cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
           scheduledChange: scheduledPlan ? { planId: String(scheduledPlan._id), planName: scheduledPlan.name, billingCycle: sub.scheduledChange.billingCycle } : null,
           source: sub.source,
@@ -85,9 +77,9 @@ export async function getState(req) {
     canStartTrial: !sub?.trialUsed && !everPaid,
     accessLevel: company.accessLevel(),
     usage: { users: await activeUserCount(company._id), limits: company.limits },
-    gateway: getProvider().publicConfig(),
-    taxRate: env.PLAN_GST_RATE,
-    graceDays: env.BILLING_GRACE_DAYS,
+    gateway: gatewayConfig(),
+    taxRate: settings().payments.gstRate,
+    graceDays: settings().payments.graceDays,
   };
 }
 
@@ -120,9 +112,9 @@ export async function buildQuote(req, { planId, billingCycle, couponCode }) {
     kind,
     sub,
     coupon,
-    taxRate: env.PLAN_GST_RATE,
+    taxRate: settings().payments.gstRate,
     buyerState: req.company.address?.state,
-    sellerState: env.PLATFORM_STATE,
+    sellerState: settings().company.state,
   });
   return { ...q, plan: { id: String(target._id), name: target.name }, billingCycle };
 }
@@ -226,9 +218,10 @@ export async function markPaid(paymentId, { providerPaymentId, actor } = {}) {
     // Period: renewal of a still-running sub extends from its end; otherwise starts now.
     const start = payment.kind === 'renewal' && existing && existing.endAt > now ? existing.endAt : now;
     const end = addCycle(start, payment.billingCycle);
+    payment.billFrom = platformInfo();
     payment.periodStart = start;
     payment.periodEnd = end;
-    payment.receiptNo = `${env.RECEIPT_PREFIX}/${financialYear(now)}/${String(await nextSequence(`receipt:${financialYear(now)}`)).padStart(5, '0')}`;
+    payment.receiptNo = `${settings().company.receiptPrefix}/${financialYear(now)}/${String(await nextSequence(`receipt:${financialYear(now)}`)).padStart(5, '0')}`;
     await payment.save();
 
     if (payment.couponCode) {
@@ -413,9 +406,10 @@ const REMINDER_DAYS = [7, 3, 1];
  * and send 7/3/1-day expiry reminders (each at most once per period).
  */
 export async function runBillingJobs(now = new Date()) {
+  await ensureSettings();
   return requestContext.runUnscoped(async () => {
     const stats = { switched: 0, expired: 0, cancelled: 0, reminded: 0 };
-    const graceMs = env.BILLING_GRACE_DAYS * DAY;
+    const graceMs = settings().payments.graceDays * DAY;
 
     // 1. Scheduled downgrades at period end (renewal then quotes the new plan).
     const due = await Subscription.find({ endAt: { $lte: now }, 'scheduledChange.planId': { $ne: null }, status: { $in: ['active', 'trial'] } });

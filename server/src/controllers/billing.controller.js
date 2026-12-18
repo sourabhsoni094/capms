@@ -8,6 +8,7 @@ import { ApiError } from '../utils/ApiError.js';
 import { ok } from '../utils/response.js';
 import { pageMeta, parseListQuery } from '../utils/pagination.js';
 import { audit } from '../services/audit.service.js';
+import { settings } from '../services/settings.service.js';
 
 const BOM = String.fromCharCode(0xfeff);
 
@@ -46,7 +47,7 @@ export const receipt = async (req, res) => sendReceipt(res, await PlanPayment.fi
 
 /** Dev only: complete a mock checkout as if the customer paid. */
 export const mockPay = async (req, res) => {
-  if (env.PAYMENT_PROVIDER !== 'mock' || env.isProd) throw ApiError.notFound('Not available');
+  if (settings().payments.provider !== 'mock' || env.isProd) throw ApiError.notFound('Not available');
   const payment = await PlanPayment.findOne({ _id: req.body.paymentId, status: 'created', provider: 'mock' });
   if (!payment) throw ApiError.notFound('Pending payment not found');
   if (req.body.fail) {

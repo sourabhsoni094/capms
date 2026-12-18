@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, RefreshCw, Search } from 'lucide-react';
 import { toast } from 'sonner';
@@ -12,18 +12,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { errorMessage } from '@/lib/api';
 import { downloadFile } from '@/lib/download';
 import { formatMoney } from '@/lib/utils';
+import { useDebounced } from '@/lib/useDebounced';
 import { plansApi } from '@/features/admin/plans/api';
 import { paymentsApi } from './api';
 import { PaymentsTable } from './components';
-
-function useDebounced(value, ms = 300) {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return v;
-}
 
 function Stat({ label, value, hint }) {
   return (
@@ -118,12 +110,12 @@ export default function PaymentsPage() {
         )}
       </div>
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_auto_auto_auto_auto_auto]">
-        <div className="relative">
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="relative sm:col-span-2 lg:col-span-5">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input value={f.search} onChange={set('search')} placeholder="Receipt, company, order or payment ID" className="pl-9" aria-label="Search payments" />
         </div>
-        <Select value={f.status} onChange={set('status')} aria-label="Filter by status" className="lg:w-36">
+        <Select value={f.status} onChange={set('status')} aria-label="Filter by status">
           <option value="">All statuses</option>
           <option value="paid">Paid</option>
           <option value="created">Pending</option>
@@ -131,13 +123,13 @@ export default function PaymentsPage() {
           <option value="partially_refunded">Part refunded</option>
           <option value="refunded">Refunded</option>
         </Select>
-        <Select value={f.kind} onChange={set('kind')} aria-label="Filter by type" className="lg:w-32">
+        <Select value={f.kind} onChange={set('kind')} aria-label="Filter by type">
           <option value="">All types</option>
           <option value="new">New</option>
           <option value="renewal">Renewal</option>
           <option value="upgrade">Upgrade</option>
         </Select>
-        <Select value={f.planId} onChange={set('planId')} aria-label="Filter by plan" className="lg:w-36">
+        <Select value={f.planId} onChange={set('planId')} aria-label="Filter by plan">
           <option value="">All plans</option>
           {(plans?.data || []).map((p) => (
             <option key={p.id} value={p.id}>
@@ -145,8 +137,8 @@ export default function PaymentsPage() {
             </option>
           ))}
         </Select>
-        <Input type="date" value={f.from} onChange={set('from')} aria-label="From date" className="lg:w-40" />
-        <Input type="date" value={f.to} onChange={set('to')} aria-label="To date" className="lg:w-40" />
+        <Input type="date" value={f.from} onChange={set('from')} aria-label="From date" />
+        <Input type="date" value={f.to} onChange={set('to')} aria-label="To date" />
       </div>
 
       <PaymentsTable

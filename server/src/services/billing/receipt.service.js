@@ -1,16 +1,17 @@
 import PDFDocument from 'pdfkit';
-import { platformInfo } from './billing.service.js';
+import { formatDateIn } from '@capms/shared';
+import { platformInfo, settings } from '../settings.service.js';
 
 // Built-in PDF fonts have no rupee glyph, so amounts are printed with the ISO code.
 const money = (n, currency = 'INR') =>
   `${currency} ${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const date = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '-');
+const date = (d) => formatDateIn(d, settings().general);
 
 const KIND = { new: 'New subscription', renewal: 'Renewal', upgrade: 'Upgrade' };
 
 /** Tax receipt for a paid plan purchase. Resolves to a PDF Buffer. */
 export function renderReceipt(payment) {
-  const p = platformInfo();
+  const p = payment.billFrom?.legalName ? payment.billFrom : platformInfo();
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margin: 50, info: { Title: `Receipt ${payment.receiptNo}`, Author: p.legalName } });
     const chunks = [];
@@ -26,6 +27,8 @@ export function renderReceipt(payment) {
     doc.fontSize(20).fillColor('#111827').font('Helvetica-Bold').text(p.name, left, 50);
     doc.fontSize(9).font('Helvetica').fillColor(grey).text(p.legalName).text(p.address);
     if (p.gstin) doc.text(`GSTIN: ${p.gstin}`);
+    else if (p.pan) doc.text(`PAN: ${p.pan}`);
+    if (p.email) doc.text(p.email);
     doc.fontSize(16).fillColor('#111827').font('Helvetica-Bold').text('TAX RECEIPT', 300, 50, { width: right - 300, align: 'right' });
     doc.fontSize(9).font('Helvetica').fillColor(grey);
     doc.text(`Receipt no: ${payment.receiptNo}`, 300, 74, { width: right - 300, align: 'right' });

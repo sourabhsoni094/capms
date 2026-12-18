@@ -14,18 +14,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { errorMessage } from '@/lib/api';
 import { downloadFile } from '@/lib/download';
 import { startImpersonation } from '@/lib/impersonation';
+import { useDebounced } from '@/lib/useDebounced';
 import { plansApi } from '@/features/admin/plans/api';
 import { companiesApi } from './api';
 import { CompanyStatusBadge, ExpiryText, SubscriptionBadge } from './badges';
-
-function useDebounced(value, ms = 300) {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return v;
-}
 
 export function useViewAs() {
   const navigate = useNavigate();

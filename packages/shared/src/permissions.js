@@ -104,15 +104,35 @@ export const ADMIN_MODULE_LABELS = Object.freeze({
   audit_log: 'Audit Log',
 });
 
-const ADMIN_EXTRA_ACTIONS = {
-  companies: ['suspend', 'impersonate', 'override'],
-  payments: ['refund', 'export'],
-};
+/** Only actions the Admin panel really has, so the role checklist never offers a no-op. */
+export const ADMIN_MODULE_ACTIONS = Object.freeze({
+  companies: ['view', 'suspend', 'impersonate', 'override'],
+  plans: CRUD,
+  coupons: CRUD,
+  payments: ['view', 'edit', 'refund', 'export'],
+  platform_users: CRUD,
+  system_settings: ['view', 'edit'],
+  audit_log: ['view', 'export'],
+});
 
-export const ADMIN_MODULE_ACTIONS = Object.freeze(
-  Object.fromEntries(ADMIN_MODULE_LIST.map((m) => [m, [...CRUD, ...(ADMIN_EXTRA_ACTIONS[m] || [])]])),
-);
+/** Checklist wording where the action name alone is unclear. */
+export const ADMIN_PERMISSION_LABELS = Object.freeze({
+  'companies.suspend': 'Suspend / activate',
+  'companies.impersonate': 'View as company',
+  'companies.override': 'Assign plan & extras',
+  'payments.edit': 'Run billing jobs',
+  'payments.export': 'Export CSV',
+  'platform_users.create': 'Invite staff, create roles',
+  'platform_users.edit': 'Edit staff & roles',
+  'platform_users.delete': 'Delete roles',
+  'audit_log.export': 'Export CSV',
+});
 
 export const ADMIN_PERMISSION_LIST = Object.freeze(
   ADMIN_MODULE_LIST.flatMap((m) => ADMIN_MODULE_ACTIONS[m].map((a) => `${m}.${a}`)),
 );
+
+/** Any action on a module needs its `view`; add the missing ones and drop duplicates. */
+export const withViewPermissions = (permissions) => [
+  ...new Set(permissions.flatMap((p) => [`${moduleOf(p)}.view`, p])),
+];

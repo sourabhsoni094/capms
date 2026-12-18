@@ -4,3 +4,8 @@ export * from './schemas/auth.js';
 export * from './schemas/plan.js';
 export * from './schemas/company.js';
 export * from './schemas/billing.js';
+export * from './schemas/platform.js';
+export * from './format.js';
+export * from './schemas/settings.js';
+export * from './color.js';
+export * from './letters.js';

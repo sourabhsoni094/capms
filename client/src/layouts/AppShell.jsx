@@ -7,12 +7,14 @@ import { Banners } from '@/components/layout/Banners';
 import { usePermission } from '@/components/auth/usePermission';
 import { buildNav } from '@/config/navigation';
 import { useAuthStore } from '@/stores/auth';
+import { useSettingsStore } from '@/stores/settings';
 
 /** Shared chrome for Admin/Company/Employee layouts: permission-filtered sidebar + topbar. */
 export function AppShell({ role, brand, profilePath }) {
   const perms = usePermission();
   const isOwner = useAuthStore((s) => s.user?.isOwner);
   const items = buildNav(role, { ...perms, isOwner });
+  const footerText = useSettingsStore((s) => s.branding.footerText);
   const [open, setOpen] = useState(false);
   const location = useLocation();
 
@@ -42,6 +44,7 @@ export function AppShell({ role, brand, profilePath }) {
         <main className="mx-auto max-w-7xl p-4 lg:p-8">
           <Outlet />
         </main>
+        {footerText && <footer className="mx-auto max-w-7xl px-4 pb-6 text-xs text-muted-foreground lg:px-8">{footerText}</footer>}
       </div>
     </div>
   );

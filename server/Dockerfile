@@ -17,6 +17,8 @@ FROM base AS prod
 WORKDIR /app/server
 ENV NODE_ENV=production
 RUN npm prune --omit=dev --workspace server
+# Used when files are stored locally. Mount a volume here, or use S3-compatible storage.
+RUN mkdir -p uploads && chown node:node uploads
 USER node
 EXPOSE 5000
 CMD ["node", "src/server.js"]

@@ -1,5 +1,7 @@
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { formatDateIn } from '@capms/shared';
+import { useSettingsStore } from '@/stores/settings';
 
 export const cn = (...inputs) => twMerge(clsx(inputs));
 
@@ -11,11 +13,10 @@ export const initials = (name = '') =>
     .map((p) => p[0].toUpperCase())
     .join('');
 
-export const formatDateTime = (value) =>
-  value ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '-';
+export const formatDateTime = (value) => formatDateIn(value, { ...useSettingsStore.getState(), time: true });
 
-export const formatDate = (value) =>
-  value ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' }).format(new Date(value)) : '-';
+/** In the platform timezone and date format (System Settings). */
+export const formatDate = (value) => formatDateIn(value, useSettingsStore.getState());
 
 export function formatMoney(amount, currency = 'INR') {
   if (amount == null) return '-';

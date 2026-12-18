@@ -21,7 +21,7 @@ export function Tabs({ value, onChange, tabs, className, idBase }) {
   };
 
   return (
-    <div role="tablist" className={cn('flex gap-1 overflow-x-auto border-b', className)}>
+    <div role="tablist" className={cn('flex gap-1 overflow-x-auto [scrollbar-width:none] overflow-y-hidden border-b', className)}>
       {tabs.map((t, i) => {
         const selected = t.value === value;
         return (
