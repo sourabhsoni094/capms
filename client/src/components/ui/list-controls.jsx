@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/form-controls';
 import { Input } from '@/components/ui/input';
 
 const STATUS = { active: ['Active', 'success'], invited: ['Invited', 'warning'], inactive: ['Inactive', 'secondary'] };
@@ -18,6 +19,21 @@ export function StatusOptions() {
       <option value="invited">Invited</option>
       <option value="inactive">Inactive</option>
     </>
+  );
+}
+
+/** A filter over [{ id, name }]. Hidden while there is nothing to choose from. */
+export function FilterSelect({ label, all, items, value, onChange }) {
+  if (!items?.length) return null;
+  return (
+    <Select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{all}</option>
+      {items.map((o) => (
+        <option key={o.id} value={o.id}>
+          {o.name}
+        </option>
+      ))}
+    </Select>
   );
 }
 

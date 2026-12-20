@@ -39,7 +39,7 @@ function renderAt(path, element, routePath) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path={routePath} element={element} />
           <Route path="/admin/plans" element={<p>plans list</p>} />

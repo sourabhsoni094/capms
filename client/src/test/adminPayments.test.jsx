@@ -34,7 +34,7 @@ function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={['/admin/payments']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter initialEntries={['/admin/payments']}>
         <Routes>
           <Route path="/admin/payments" element={<PaymentsPage />} />
         </Routes>

@@ -1,32 +1,21 @@
-import { ROLES, USER_STATUS, withViewPermissions } from '@capms/shared';
+import { ROLES, USER_STATUS } from '@capms/shared';
 import { Company, Role, User } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { escapeRegex } from '../utils/pagination.js';
-import { audit } from './audit.service.js';
+import { assertHolds } from './access.js';
+import { audit, changesBetween } from './audit.service.js';
 import { sendInvite } from './auth.service.js';
+import { platformRoles } from './role.service.js';
 import { settings } from './settings.service.js';
 import { revokeAllForUser } from './token.service.js';
 
 /**
  * Platform staff are users with role=admin AND a platform role. An admin without a role is
  * the super admin: full access, and never editable here.
- *
- * Escalation guard: nobody can grant, edit or manage access beyond the permissions they hold.
  */
 const platformInviter = () => ({ name: settings().general.appName });
 
-function assertHolds(req, permissions) {
-  const extra = permissions.filter((p) => !req.permissions.has(p));
-  if (extra.length) {
-    throw ApiError.forbidden('You can only manage access that you have yourself', { code: 'PRIVILEGE_ESCALATION', details: { permissions: extra } });
-  }
-}
-
-async function loadRole(id) {
-  const role = await Role.findOne({ _id: id, scope: 'platform' });
-  if (!role) throw ApiError.notFound('Role not found', { code: 'ROLE_NOT_FOUND' });
-  return role;
-}
+const loadRole = platformRoles.load;
 
 /** A staff member the current user is allowed to change. */
 async function loadManageable(req, id) {
@@ -89,8 +78,9 @@ export async function resendStaffInvite(req, id) {
 export async function updateStaff(req, id, { name, phone, roleId }) {
   const user = await loadManageable(req, id);
   const role = await loadRole(roleId);
-  const before = String(user.roleId);
-  const roleChanged = before !== String(role._id);
+  const roleChanged = String(user.roleId) !== String(role._id);
+  const oldRole = roleChanged ? await Role.findById(user.roleId).setOptions({ withDeleted: true }).select('name').lean() : role;
+  const before = { name: user.name, phone: user.phone, role: oldRole?.name };
   if (roleChanged) {
     assertNotSelf(req, user);
     assertHolds(req, role.permissions);
@@ -100,7 +90,7 @@ export async function updateStaff(req, id, { name, phone, roleId }) {
   await audit(req, 'platform_user.updated', {
     entity: 'User',
     entityId: user._id,
-    meta: { name, role: role.name, ...(roleChanged && { previousRoleId: before }) },
+    meta: { name, role: role.name, changes: changesBetween(before, { name: user.name, phone: user.phone, role: role.name }, ['name', 'phone', 'role']) },
   });
   return staffItem(user, role);
 }
@@ -126,76 +116,6 @@ export async function setStaffStatus(req, id, status) {
     meta: { email: user.email },
   });
   return staffItem(user, role);
-}
-
-/* ------------------------------- roles ------------------------------- */
-
-const roleItem = (r, users = 0) => ({
-  id: String(r._id),
-  name: r.name,
-  description: r.description,
-  permissions: [...r.permissions],
-  users,
-  createdAt: r.createdAt,
-});
-
-const countUsers = (roleId) => User.countDocuments({ role: ROLES.ADMIN, roleId });
-
-async function assertNameFree(name, exceptId) {
-  const rx = new RegExp(`^${escapeRegex(name)}$`, 'i');
-  if (await Role.exists({ scope: 'platform', name: rx, isDeleted: { $ne: true }, ...(exceptId && { _id: { $ne: exceptId } }) })) {
-    throw ApiError.conflict('A role with this name already exists', { code: 'DUPLICATE' });
-  }
-}
-
-export async function listRoles() {
-  const [roles, counts] = await Promise.all([
-    Role.find({ scope: 'platform' }).sort({ name: 1 }).lean(),
-    User.aggregate([
-      { $match: { role: ROLES.ADMIN, roleId: { $ne: null }, isDeleted: { $ne: true } } },
-      { $group: { _id: '$roleId', n: { $sum: 1 } } },
-    ]),
-  ]);
-  const byId = new Map(counts.map((c) => [String(c._id), c.n]));
-  return roles.map((r) => roleItem(r, byId.get(String(r._id))));
-}
-
-export async function createRole(req, data) {
-  const permissions = withViewPermissions(data.permissions);
-  assertHolds(req, permissions);
-  await assertNameFree(data.name);
-  const role = await Role.create({ ...data, permissions, scope: 'platform', createdBy: req.user._id });
-  await audit(req, 'platform_role.created', { entity: 'Role', entityId: role._id, meta: { name: role.name, permissions } });
-  return roleItem(role);
-}
-
-export async function updateRole(req, id, data) {
-  const role = await loadRole(id);
-  if (String(req.user.roleId) === String(role._id)) throw ApiError.forbidden('You cannot change your own role', { code: 'SELF_CHANGE' });
-  const permissions = withViewPermissions(data.permissions);
-  const before = [...role.permissions];
-  // Both sides: staff must not strip a role that outranks them either.
-  assertHolds(req, [...before, ...permissions]);
-  await assertNameFree(data.name, role._id);
-  role.set({ ...data, permissions, updatedBy: req.user._id });
-  await role.save();
-  await audit(req, 'platform_role.updated', {
-    entity: 'Role',
-    entityId: role._id,
-    meta: { name: role.name, added: permissions.filter((p) => !before.includes(p)), removed: before.filter((p) => !permissions.includes(p)) },
-  });
-  return roleItem(role, await countUsers(role._id));
-}
-
-export async function deleteRole(req, id) {
-  const role = await loadRole(id);
-  assertHolds(req, role.permissions);
-  const users = await countUsers(role._id);
-  if (users) {
-    throw ApiError.conflict(`${users} staff member${users === 1 ? ' has' : 's have'} this role. Give them another role first.`, { code: 'ROLE_IN_USE' });
-  }
-  await role.softDelete(req.user._id);
-  await audit(req, 'platform_role.deleted', { entity: 'Role', entityId: role._id, meta: { name: role.name } });
 }
 
 /* ----------------------------- directory ----------------------------- */

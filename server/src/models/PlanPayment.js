@@ -52,6 +52,7 @@ const planPaymentSchema = new mongoose.Schema(
 
 planPaymentSchema.plugin(tenantPlugin);
 planPaymentSchema.index({ companyId: 1, createdAt: -1 });
+planPaymentSchema.index({ status: 1, paidAt: -1 });
 planPaymentSchema.index({ receiptNo: 1 }, { unique: true, partialFilterExpression: { receiptNo: { $type: 'string' } } });
 
 export const PlanPayment = mongoose.model('PlanPayment', planPaymentSchema);

@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import { cn } from '@/lib/utils';
+import { assetUrl } from '@/stores/settings';
 import { BrandLogo } from './BrandLogo';
 
 const Initials = () => <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-foreground">CA</div>;
@@ -25,7 +26,11 @@ export function Sidebar({ items, brand, onNavigate }) {
           <BrandLogo alt={brand.title} fallback={<BrandText brand={brand} initials />} />
         ) : (
           <>
-            <BrandLogo className="max-w-20" fallback={<Initials />} />
+            {brand.logoUrl ? (
+              <img src={assetUrl(brand.logoUrl)} alt="" className="h-8 w-auto max-w-20 rounded object-contain dark:bg-white dark:p-0.5" />
+            ) : (
+              <BrandLogo className="max-w-20" fallback={<Initials />} />
+            )}
             <BrandText brand={brand} />
           </>
         )}

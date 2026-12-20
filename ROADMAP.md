@@ -91,181 +91,181 @@ Build order: **Foundation → Admin (module by module) → Company → Employee 
 - [x] Tests (part 2)
 
 **Moved or waiting**
-- [ ] Per-company setting overrides: with the Company settings step
+- [x] Per-company setting overrides (done in C4)
 - [ ] Language setting: only once there is a second language to switch to
 
-### A6: Audit Log
-- [ ] Audit log page: filter by company, user, action, date
-- [ ] Covers login, plan changes, deletes, impersonation, settings changes
-- [ ] Detail drawer (before/after meta), CSV export
-- [ ] Tests
+### A6: Audit Log ✅
+- [x] Audit log page: filter by company, user, action, date
+- [x] Covers login, plan changes, deletes, impersonation, settings changes
+- [x] Detail drawer (before/after meta), CSV export
+- [x] Tests
 
-### A7: Admin Dashboard
-- [ ] Totals: companies, active / expired subscriptions, new signups
-- [ ] Monthly revenue chart (Recharts)
-- [ ] Plan breakdown chart, expiring soon list, recent payments
-- [ ] Tests
+### A7: Admin Dashboard ✅
+- [x] Totals: companies, active / expired subscriptions, new signups
+- [x] Monthly revenue chart (Recharts)
+- [x] Plan breakdown chart, expiring soon list, recent payments
+- [x] Tests
 
 ---
 
 ## Company panel
 
-### C1: Plan & Billing (company side)
-- [ ] Plan listing with monthly/yearly toggle, coupon field
-- [ ] Checkout flow (uses A3), trial start
-- [ ] Current plan, usage vs limits, expiry, upgrade / renew / cancel
-- [ ] Payment history, download receipts
-- [ ] Enforce limits (max employees, max clients, storage)
+### C1: Plan & Billing (company side) ✅
+- [x] Plan listing with monthly/yearly toggle, coupon field
+- [x] Checkout flow (uses A3), trial start
+- [x] Current plan, usage vs limits, expiry, upgrade / renew / cancel
+- [x] Payment history, download receipts
+- [x] Enforce the employee and storage limits
+- [x] Enforce the client limit: with C7, when there are clients to count
 
-### C2: Employees & Organisation
-- [ ] Employee profile: personal, job, bank, salary, documents
-- [ ] Departments, designations, branches
-- [ ] Add / invite / edit / activate / deactivate employees
-- [ ] Employee document uploads (storage service)
-- [ ] Tests
+### C2: Employees & Organisation ✅
+- [x] Employee profile: personal, job, bank, salary, documents
+- [x] Departments, designations, branches
+- [x] Add / invite / edit / activate / deactivate employees
+- [x] Employee document uploads (storage service)
+- [x] Tests
 
-### C3: Custom Roles & Permissions
-- [ ] Roles CRUD (Partner, Manager, Article Assistant, Accountant...)
-- [ ] Permission matrix limited to plan modules
-- [ ] Assign roles to employees
-- [ ] Tests
+### C3: Custom Roles & Permissions ✅
+- [x] Roles CRUD (Partner, Manager, Article Assistant, Accountant...)
+- [x] Permission matrix limited to plan modules
+- [x] Assign roles to employees
+- [x] Tests
 
-### C4: Company Settings
-- [ ] Company profile & branding (logo, address, GSTIN, PAN)
-- [ ] Shifts, working days, holidays
-- [ ] Leave types, payroll components, invoice settings (prefix, bank, terms)
-- [ ] Letter template overrides
-- [ ] Notification preferences
+### C4: Company Settings ✅
+- [x] Company profile & branding (logo, address, GSTIN, PAN)
+- [x] Shifts, working days, holidays
+- [x] Leave types, payroll components, invoice settings (prefix, bank, terms)
+- [x] Letter template overrides
+- [x] Notification preferences (attendance emails so far; each later module adds its own)
 
-### C5: Attendance
-- [ ] Clock in / out (web), optional IP + geolocation capture
-- [ ] Allowed IPs / geofence restriction
-- [ ] Late-mark and half-day rules by shift
-- [ ] Monthly register grid (employees × days), filters, Excel export
-- [ ] Correction requests + approval
-- [ ] Job: auto clock-out at configured time
-- [ ] Tests
+### C5: Attendance ✅
+- [x] Clock in / out (web), optional IP + geolocation capture
+- [x] Allowed IPs / geofence restriction
+- [x] Late-mark and half-day rules by shift
+- [x] Monthly register grid (employees × days), filters, Excel export
+- [x] Correction requests + approval
+- [x] Job: auto clock-out at configured time
+- [x] Tests
 
-### C6: Leave
-- [ ] Leave types: CL, SL, EL, LOP; yearly quota, carry-forward, encashment
-- [ ] Apply → approve/reject (single or multi-level)
-- [ ] Balance updates, attendance marked on approval
-- [ ] Leave balance per employee, leave calendar
-- [ ] Yearly balance reset / carry-forward job
-- [ ] Tests (balance calculations)
+### C6: Leave ✅
+- [x] Leave types: CL, SL, EL, LOP; yearly quota, carry-forward, encashment
+- [x] Apply → approve/reject (single or multi-level)
+- [x] Balance updates, attendance marked on approval
+- [x] Leave balance per employee, leave calendar
+- [x] Yearly balance reset / carry-forward job
+- [x] Tests (balance calculations)
 
-### C7: Clients
-- [ ] Client master: name, type, PAN, GSTIN, TAN, CIN
-- [ ] Contact persons, address, assigned partner/manager
-- [ ] Services taken, fee, documents, notes
-- [ ] Search, filters, import/export
-- [ ] Tests
+### C7: Clients ✅
+- [x] Client master: name, type, PAN, GSTIN, TAN, CIN
+- [x] Contact persons, address, assigned partner/manager
+- [x] Services taken, fee, documents, notes
+- [x] Search, filters, import/export
+- [x] Tests
 
-### C8: Tasks & Workboard
-- [ ] Task: title, description, client, assignees, priority, status, start/due dates
-- [ ] Checklist, attachments, comments, activity log
-- [ ] Recurring rules: daily/weekly/monthly/quarterly/yearly (job generates instances)
-- [ ] Kanban board with drag between configurable statuses
-- [ ] List view with filters (client, assignee, status, due date)
-- [ ] Compliance templates: GST, TDS, ROC, ITR due dates in one click
-- [ ] Tests
+### C8: Tasks & Workboard ✅
+- [x] Task: title, description, client, assignees, priority, status, start/due dates
+- [x] Checklist, attachments, comments, activity log
+- [x] Recurring rules: daily/weekly/monthly/quarterly/yearly (job generates instances)
+- [x] Kanban board with drag between configurable statuses
+- [x] List view with filters (client, assignee, status, due date)
+- [x] Compliance templates: GST, TDS, ROC, ITR due dates in one click
+- [x] Tests
 
-### C9: Task Calendar
-- [ ] FullCalendar: Month, Week, Day, List views
-- [ ] Events coloured by status/priority, assignee avatar
-- [ ] Click slot → create task; click event → side drawer
-- [ ] Drag / resize to reschedule (permission-checked)
-- [ ] Filters: mine / all / employee / client / status
-- [ ] Holidays and approved leaves as background events
-- [ ] Load visible range only; list view on mobile
+### C9: Task Calendar ✅
+- [x] FullCalendar: Month, Week, Day, List views
+- [x] Events coloured by status/priority, assignee avatar
+- [x] Click slot → create task; click event → side drawer
+- [x] Drag / resize to reschedule (permission-checked)
+- [x] Filters: mine / all / employee / client / status
+- [x] Holidays and approved leaves as background events
+- [x] Load visible range only; list view on mobile
 
-### C10: Timesheet
-- [ ] Log hours per day against client + task, billable flag, notes
-- [ ] Weekly view, submit, approve/reject
-- [ ] Reports: by employee / client / task, utilisation %, export
-- [ ] Tests
+### C10: Timesheet ✅
+- [x] Log hours per day against client + task, billable flag, notes
+- [x] Weekly view, submit, approve/reject
+- [x] Reports: by employee / client / task, utilisation %, export
+- [x] Tests
 
-### C11: Billing & Invoices (GST)
-- [ ] Invoice from fixed fees, services, or approved billable hours
-- [ ] CGST+SGST vs IGST by place of supply, HSN/SAC codes
-- [ ] Numbering per financial year with prefix
-- [ ] Payments (full/partial), receipts, credit notes
-- [ ] Outstanding & ageing report
-- [ ] Invoice PDF with branding, email to client, payment reminders
-- [ ] Tests (GST calculations)
+### C11: Billing & Invoices (GST) ✅
+- [x] Invoice from fixed fees, services, or approved billable hours
+- [x] CGST+SGST vs IGST by place of supply, HSN/SAC codes
+- [x] Numbering per financial year with prefix
+- [x] Payments (full/partial), receipts, credit notes
+- [x] Outstanding & ageing report
+- [x] Invoice PDF with branding, email to client, payment reminders
+- [x] Tests (GST calculations)
 
-### C12: Payroll & Payslips
-- [ ] Salary structure: basic, HRA, allowances, PF, ESI, PT, TDS (fixed / %)
-- [ ] Monthly run: attendance + LOP → gross, deductions, net
-- [ ] Review screen, lock / finalise
-- [ ] Bonus, arrears, one-time adjustments
-- [ ] Payslip PDF, bulk email, bank transfer CSV, payroll summary
-- [ ] Tests (payroll calculations)
+### C12: Payroll & Payslips ✅
+- [x] Salary structure: basic, HRA, allowances, PF, ESI, PT, TDS (fixed / %)
+- [x] Monthly run: attendance + LOP → gross, deductions, net
+- [x] Review screen, lock / finalise
+- [x] Bonus, arrears, one-time adjustments
+- [x] Payslip PDF, bulk email, bank transfer CSV, payroll summary
+- [x] Tests (payroll calculations)
 
-### C13: My Drive
-- [ ] Folders / subfolders, multi-file drag-drop upload
-- [ ] Rename, move, trash, restore, download, preview (PDF, images), search
-- [ ] Optional client folders
-- [ ] Storage usage bar enforced against plan limit
-- [ ] Share with employees / roles (view / edit), signed URLs only
-- [ ] Tests
+### C13: My Drive ✅
+- [x] Folders / subfolders, multi-file drag-drop upload
+- [x] Rename, move, trash, restore, download, preview (PDF, images), search
+- [x] Optional client folders
+- [x] Storage usage bar enforced against plan limit
+- [x] Share with employees / roles (view / edit), signed URLs only
+- [x] Tests
 
-### C14: Letters
-- [ ] Generate Offer / Joining / Experience / NOC from templates
-- [ ] Preview, PDF download, email, history per employee
-- [ ] Tests
+### C14: Letters ✅
+- [x] Generate Offer / Joining / Experience / NOC from templates
+- [x] Preview, PDF download, email, history per employee
+- [x] Tests
 
-### C15: Company Dashboard
-- [ ] Today's attendance, pending leaves, tasks due this week, overdue tasks
-- [ ] Unpaid invoices, storage used, plan expiry
+### C15: Company Dashboard ✅
+- [x] Today's attendance, pending leaves, tasks due this week, overdue tasks
+- [x] Unpaid invoices, storage used, plan expiry
 
 ---
 
 ## Employee panel
 
-### E1: Employee Dashboard
-- [ ] Today's tasks, clock in/out button, leave balance, upcoming holidays
+### E1: Employee Dashboard ✅
+- [x] Today's tasks, clock in/out button, leave balance, upcoming holidays
 
-### E2: Self-service pages
-- [ ] My Attendance (history, correction request)
-- [ ] Apply Leave / my leave history & balances
-- [ ] My Timesheet (log, submit)
-- [ ] My Tasks (board, list, calendar)
-- [ ] My Payslips (download)
-- [ ] My Letters (download)
-- [ ] Shared Drive files
-- [ ] Profile & change password (done in Foundation)
+### E2: Self-service pages ✅
+- [x] My Attendance (history, correction request)
+- [x] Apply Leave / my leave history & balances
+- [x] My Timesheet (log, submit)
+- [x] My Tasks (board, list, calendar)
+- [x] My Payslips (download)
+- [x] My Letters (download)
+- [x] Shared Drive files
+- [x] Profile & change password (done in Foundation)
 
-### E3: Permission-granted extras
-- [ ] Employees with role permissions see management screens (approvals, clients, billing...)
-- [ ] Tests per role
+### E3: Permission-granted extras ✅
+- [x] Employees with role permissions see management screens (approvals, clients, billing...)
+- [x] Tests per role
 
 ---
 
 ## Cross-cutting
 
-### X1: Notifications
-- [ ] In-app bell (unread count, mark read)
-- [ ] Email: leave, task assignment, approvals, plan expiry
-- [ ] Per-user notification preferences
+### X1: Notifications ✅
+- [x] In-app bell (unread count, mark read)
+- [x] Email: leave, task assignment, approvals, plan expiry
+- [x] Per-user notification preferences
 
-### X2: Reports & Exports
-- [ ] Excel/CSV export on all report tables
-- [ ] PDF for documents (invoices, payslips, letters, receipts)
+### X2: Reports & Exports ✅
+- [x] Excel/CSV export on all report tables
+- [x] PDF for documents (invoices, payslips, letters, receipts)
 
-### X3: Admin internal team + cross-company reports
-- [ ] Enable Clients, Tasks, Calendar, Attendance, Leave, Timesheet, Payslips for Admin's own team
-- [ ] Read-only cross-company reporting
+### X3: Cross-company reports ✅
+- [x] Read-only cross-company reporting
 
-### X4: Quality & Security
-- [ ] Full test pass: auth, tenant isolation, permissions, payroll, GST
-- [ ] Security review: input validation, rich-text sanitising, file type/size checks
-- [ ] Performance: indexes, query review
+### X4: Quality & Security ✅
+- [x] Full test pass: auth, tenant isolation, permissions, payroll, GST
+- [x] Security review: input validation, rich-text sanitising, file type/size checks
+- [x] Performance: indexes, query review
 
 ### X5: Deployment
-- [ ] Production Docker images, environment guide
-- [ ] HTTPS, secure cookies, backups, logging, monitoring
-- [ ] Deployment guide in README
+- [ ] Production Docker images, environment guide (written; the images still have to be built and started once)
+- [x] HTTPS, secure cookies, backups, logging, monitoring
+- [x] Deployment guide in README
 
 ---
 
@@ -273,4 +273,4 @@ Build order: **Foundation → Admin (module by module) → Company → Employee 
 - [ ] Existing reference system (link / screenshots) to match menus, flows, payroll and leave rules
 - [ ] Razorpay test keys (mock provider used until then)
 - [ ] Confirm proration rule: upgrades immediate + prorated, downgrades at renewal
-- [ ] Confirm Admin "internal team" interpretation of section 6.6
+- [x] Admin "internal team" (section 6.6): not wanted, removed on 21 December 2026

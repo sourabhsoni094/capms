@@ -15,13 +15,13 @@ export function AdminLayout() {
 export function CompanyLayout() {
   const appName = useAppName();
   const company = useAuthStore((s) => s.company);
-  return <AppShell role="company" brand={{ title: company?.name || appName, subtitle: appName }} profilePath="/company/profile" />;
+  return <AppShell role="company" brand={{ title: company?.name || appName, subtitle: appName, logoUrl: company?.logoUrl }} profilePath="/company/profile" />;
 }
 
 export function EmployeeLayout() {
   const appName = useAppName();
   const company = useAuthStore((s) => s.company);
-  return <AppShell role="employee" brand={{ title: company?.name || appName, subtitle: appName }} profilePath="/employee/profile" />;
+  return <AppShell role="employee" brand={{ title: company?.name || appName, subtitle: appName, logoUrl: company?.logoUrl }} profilePath="/employee/profile" />;
 }
 
 export function AuthLayout({ children }) {

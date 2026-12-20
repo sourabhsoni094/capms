@@ -16,5 +16,6 @@ export const authApi = {
   acceptInvite: (body) => data(api.post('/auth/accept-invite', body)),
   changePassword: (body) => data(api.post('/auth/change-password', body)),
   setTwoFactor: (body) => data(api.post('/auth/2fa', body)),
+  setEmailNotifications: (email) => data(api.put('/notifications/preferences', { email })),
   loginHistory: (params) => data(api.get('/auth/login-history', { params })),
 };

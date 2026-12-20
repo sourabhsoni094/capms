@@ -5,10 +5,12 @@ import { cn } from '@/lib/utils';
 
 /**
  * Accessible modal: portal, overlay click + Escape to close, focus moved in and restored,
- * Tab kept inside the dialog, body scroll locked.
+ * Tab kept inside the dialog, body scroll locked. `side` shows it as a full-height panel on the right.
  */
-export function Dialog({ open, onClose, title, description, children, footer, className, size = 'md' }) {
+export function Dialog({ open, onClose, title, description, children, footer, className, size = 'md', side }) {
   const ref = useRef(null);
+  const closeRef = useRef(onClose); // so a new onClose on each render does not move the focus again
+  closeRef.current = onClose;
   const titleId = useId();
   const descId = useId();
 
@@ -21,7 +23,9 @@ export function Dialog({ open, onClose, title, description, children, footer, cl
     (node.querySelector('[autofocus]') || focusables()[0] || node).focus();
 
     const onKey = (e) => {
-      if (e.key === 'Escape') onClose?.();
+      // With one dialog over another, keys belong to the one on top.
+      if ([...document.querySelectorAll('[role="dialog"]')].at(-1) !== node) return;
+      if (e.key === 'Escape') closeRef.current?.();
       if (e.key === 'Tab') {
         const els = [...focusables()];
         if (!els.length) return;
@@ -43,13 +47,13 @@ export function Dialog({ open, onClose, title, description, children, footer, cl
       document.body.style.overflow = overflow;
       previous?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
   const widths = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' };
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
+    <div className={cn('fixed inset-0 z-50 flex', side ? 'justify-end' : 'items-end justify-center p-0 sm:items-center sm:p-4')}>
       <div className="absolute inset-0 bg-black/50 animate-in fade-in-0" onClick={onClose} aria-hidden />
       <div
         ref={ref}
@@ -59,7 +63,8 @@ export function Dialog({ open, onClose, title, description, children, footer, cl
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
         className={cn(
-          'relative flex max-h-[92vh] w-full flex-col rounded-t-xl border bg-background shadow-xl outline-none animate-in fade-in-0 zoom-in-95 sm:rounded-xl',
+          'relative flex w-full flex-col border bg-background shadow-xl outline-none animate-in fade-in-0',
+          side ? 'h-full slide-in-from-right-10' : 'max-h-[92vh] rounded-t-xl zoom-in-95 sm:rounded-xl',
           widths[size],
           className,
         )}
@@ -79,7 +84,7 @@ export function Dialog({ open, onClose, title, description, children, footer, cl
             <X className="size-4" />
           </button>
         </div>
-        <div className="overflow-y-auto px-6 py-5">{children}</div>
+        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-2 border-t px-6 py-4">{footer}</div>}
       </div>
     </div>,

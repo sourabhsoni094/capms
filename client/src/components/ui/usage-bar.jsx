@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 
-/** Labelled usage meter: "12 / 25". Turns amber at 80%, red at 100%. */
+/** Labelled usage meter: "12 / 25". Turns amber at 80%, red at 100%. A limit of 0 means there is none. */
 export function UsageBar({ label, used = 0, limit = 0, unit = '', note }) {
   const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
   const tone = pct >= 100 ? 'bg-destructive' : pct >= 80 ? 'bg-warning' : 'bg-primary';
@@ -13,8 +13,7 @@ export function UsageBar({ label, used = 0, limit = 0, unit = '', note }) {
             {used}
             {unit}
           </span>{' '}
-          / {limit}
-          {unit}
+          {limit > 0 ? `/ ${limit}${unit}` : '(no limit)'}
         </span>
       </div>
       <div

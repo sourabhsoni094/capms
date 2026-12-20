@@ -28,12 +28,12 @@ vi.mock('@/features/admin/users/api', () => ({
 }));
 
 const { default: UsersPage } = await import('@/features/admin/users/UsersPage');
-const { togglePermission } = await import('@/features/admin/users/RolesTab');
+const { togglePermission } = await import('@/components/roles/RolesManager');
 
 const renderPage = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <UsersPage />
       </MemoryRouter>
     </QueryClientProvider>,

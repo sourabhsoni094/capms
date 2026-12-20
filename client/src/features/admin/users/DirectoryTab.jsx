@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { formatDateTime } from '@/lib/utils';
 import { useDebounced } from '@/lib/useDebounced';
 import { directoryApi } from './api';
-import { Pager, SearchInput, StatusOptions, UserStatusBadge } from './shared';
+import { Pager, SearchInput, StatusOptions, UserStatusBadge } from '@/components/ui/list-controls';
 
 const roleText = (u) => (u.isOwner ? 'Owner' : u.roleName || (u.role === 'company' ? 'Firm admin' : 'Employee'));
 

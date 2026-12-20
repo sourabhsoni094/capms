@@ -15,5 +15,6 @@ export default defineConfig({
     globals: true,
     setupFiles: './src/test/setup.js',
     css: false,
+    testTimeout: 20_000, // the letter editor is slow to load the first time
   },
 });

@@ -1,11 +1,12 @@
-import { ROLES } from '@capms/shared';
 import { logger } from '../../config/logger.js';
 import { requestContext } from '../../config/context.js';
-import { Company, Coupon, financialYear, nextSequence, Plan, PlanPayment, Subscription, User } from '../../models/index.js';
+import { Company, Coupon, financialYear, nextSequence, Plan, PlanPayment, Subscription } from '../../models/index.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { audit } from '../audit.service.js';
 import { emails } from '../email.service.js';
 import { syncCompany } from '../entitlement.service.js';
+import { firmDetails } from '../firm.service.js';
+import { usageOf } from '../limits.service.js';
 import { ensureSettings, platformInfo, settings } from '../settings.service.js';
 import { addCycle, classifyChange, quote as priceQuote, round2 } from './pricing.js';
 import { gatewayConfig, getProvider } from './providers/index.js';
@@ -31,13 +32,12 @@ export async function applyToCompany(companyId, sub, plan) {
   return company;
 }
 
-async function activeUserCount(companyId) {
-  return User.countDocuments({ companyId, role: { $in: [ROLES.COMPANY, ROLES.EMPLOYEE] }, status: { $ne: 'inactive' } });
-}
-
-/** A plan must fit the firm's current size (users; clients once that module exists). */
+/** A plan must fit the firm's current size (users and storage; clients once that module exists). */
 async function assertFits(companyId, plan) {
-  const users = await activeUserCount(companyId);
+  const { users, storageBytes, storageGb } = await usageOf(companyId);
+  if (plan.storageGb && storageBytes > plan.storageGb * 1024 ** 3) {
+    throw ApiError.badRequest(`${plan.name} includes ${plan.storageGb} GB of storage but your firm uses ${storageGb} GB. Delete files or choose a bigger plan.`, { code: 'PLAN_TOO_SMALL' });
+  }
   if (plan.maxEmployees && users > plan.maxEmployees) {
     throw ApiError.badRequest(
       `${plan.name} allows ${plan.maxEmployees} users but your firm has ${users}. Deactivate users or choose a bigger plan.`,
@@ -76,7 +76,8 @@ export async function getState(req) {
     plan: plan ? { id: String(plan._id), name: plan.name, priceMonthly: plan.priceMonthly, priceYearly: plan.priceYearly, currency: plan.currency, modules: plan.modules } : null,
     canStartTrial: !sub?.trialUsed && !everPaid,
     accessLevel: company.accessLevel(),
-    usage: { users: await activeUserCount(company._id), limits: company.limits },
+    usage: { ...(await usageOf(company._id)), limits: company.limits },
+    billTo: firmDetails(company),
     gateway: gatewayConfig(),
     taxRate: settings().payments.gstRate,
     graceDays: settings().payments.graceDays,
@@ -208,7 +209,7 @@ export async function markPaid(paymentId, { providerPaymentId, actor } = {}) {
     const payment = await PlanPayment.findOneAndUpdate(
       { _id: paymentId, status: { $in: ['created', 'failed'] } },
       { $set: { status: 'paid', providerPaymentId, paidAt: now, failureReason: null } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!payment) return { alreadyProcessed: true };
 
@@ -249,7 +250,7 @@ export async function markPaid(paymentId, { providerPaymentId, actor } = {}) {
         },
         $setOnInsert: { trialUsed: false },
       },
-      { new: true, upsert: true },
+      { returnDocument: 'after', upsert: true },
     );
     const company = await applyToCompany(payment.companyId, sub, plan);
 
@@ -307,7 +308,7 @@ export async function startTrial(req, { planId }) {
         paidAmount: 0, trialUsed: true, cancelAtPeriodEnd: false, remindersSent: [], source: 'trial', scheduledChange: { planId: null, billingCycle: null },
       },
     },
-    { new: true, upsert: true },
+    { returnDocument: 'after', upsert: true },
   );
   await applyToCompany(req.company._id, sub, plan);
   await audit(req, 'billing.trial_started', { entity: 'Subscription', entityId: sub._id, meta: { plan: plan.name, days: plan.trialDays } });
@@ -364,7 +365,7 @@ export async function adminSetSubscription(companyId, { planId, billingCycle, su
         },
         $setOnInsert: { startAt: new Date(), paidAmount: 0, trialUsed: subscriptionStatus === 'trial' },
       },
-      { new: true, upsert: true },
+      { returnDocument: 'after', upsert: true },
     );
   });
 }
@@ -388,7 +389,7 @@ export async function refund(req, id, { amount, reason, endSubscription }) {
   await payment.save();
 
   if (endSubscription) {
-    const sub = await Subscription.findOneAndUpdate({ companyId: payment.companyId }, { status: 'expired', endAt: new Date() }, { new: true });
+    const sub = await Subscription.findOneAndUpdate({ companyId: payment.companyId }, { status: 'expired', endAt: new Date() }, { returnDocument: 'after' });
     if (sub) await applyToCompany(payment.companyId, sub);
   }
   await audit(req, 'billing.refunded', { companyId: payment.companyId, entity: 'PlanPayment', entityId: payment._id, meta: { amount: value, reason, endSubscription: Boolean(endSubscription) } });

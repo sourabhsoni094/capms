@@ -27,6 +27,7 @@ import { plansApi } from '@/features/admin/plans/api';
 import { companiesApi } from './api';
 import { CompanyStatusBadge, ExpiryText, SubscriptionBadge } from './badges';
 import { useViewAs } from './CompaniesPage';
+import { AuditTable } from '@/features/admin/audit/AuditTable';
 import { PaymentsTable } from '@/features/admin/payments/components';
 
 const toDateInput = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
@@ -488,6 +489,7 @@ export default function CompanyDetailPage() {
   const [statusOpen, setStatusOpen] = useState(false);
   const { viewAs, pending } = useViewAs();
   const canSeePayments = usePermission().can('payments.view');
+  const canSeeAudit = usePermission().can('audit_log.view');
   const { data, isLoading, isError } = useQuery({ queryKey: ['admin-company', id], queryFn: () => companiesApi.get(id) });
 
   if (isLoading) return <Skeleton className="h-[500px]" />;
@@ -547,6 +549,7 @@ export default function CompanyDetailPage() {
           { value: 'users', label: 'Users', count: company.usage.employees.used },
           { value: 'logins', label: 'Sign-ins' },
           ...(canSeePayments ? [{ value: 'payments', label: 'Payments' }] : []),
+          ...(canSeeAudit ? [{ value: 'activity', label: 'Activity' }] : []),
         ]}
       />
       <TabPanel idBase="company" value="overview" current={tab}>
@@ -565,6 +568,11 @@ export default function CompanyDetailPage() {
       {canSeePayments && (
         <TabPanel idBase="company" value="payments" current={tab}>
           <PaymentsTable filters={{ companyId: id }} hideCompany emptyText="This firm has no plan payments yet" />
+        </TabPanel>
+      )}
+      {canSeeAudit && (
+        <TabPanel idBase="company" value="activity" current={tab}>
+          <AuditTable filters={{ companyId: id }} hideCompany />
         </TabPanel>
       )}
 

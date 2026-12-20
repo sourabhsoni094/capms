@@ -33,7 +33,7 @@ async function open(tab) {
   const user = userEvent.setup();
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <SettingsPage />
       </MemoryRouter>
     </QueryClientProvider>,

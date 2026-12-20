@@ -1,9 +1,11 @@
 import * as companies from '../services/company.service.js';
+import { audit } from '../services/audit.service.js';
+import { exportFirmReport, firmReport } from '../services/firmReport.service.js';
+import { sendCsv } from '../utils/csv.js';
 import { ok } from '../utils/response.js';
 import { pageMeta, parseListQuery } from '../utils/pagination.js';
 
 // Byte-order mark so Excel opens the UTF-8 CSV correctly.
-const BOM = String.fromCharCode(0xfeff);
 const STATUSES =['active', 'suspended', 'pending_verification'];
 const SUBS = ['none', 'trial', 'active', 'expired', 'cancelled', 'expiring'];
 const str = (v) => (typeof v === 'string' && v ? v : undefined);
@@ -23,10 +25,16 @@ export const list = async (req, res) => {
 
 export const exportCsv = async (req, res) => {
   const csv = await companies.exportCompaniesCsv(filters(req));
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="companies-${new Date().toISOString().slice(0, 10)}.csv"`);
-  res.send(`${BOM}${csv}`);
+  await audit(req, 'companies.exported');
+  sendCsv(res, 'companies', csv);
 };
+
+export const usageReport = async (req, res) => {
+  const q = parseListQuery(req.query);
+  const { items, total } = await firmReport(q);
+  ok(res, items, { meta: pageMeta(q, total) });
+};
+export const usageReportCsv = async (req, res) => sendCsv(res, 'firm-usage', await exportFirmReport(req));
 
 export const get = async (req, res) => ok(res, await companies.getCompany(req.params.id));
 

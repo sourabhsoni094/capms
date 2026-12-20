@@ -15,7 +15,7 @@ export default function UsersPage() {
   const [tab, setTab] = useState('staff');
   return (
     <>
-      <PageHeader title="Users & Roles" description="Your internal team and what they can do, plus a directory of users at every firm." />
+      <PageHeader title="Users & Roles" description="People who can sign in as admins and what they can do, plus a directory of users at every firm." />
       <Tabs idBase="users" value={tab} onChange={setTab} tabs={TABS} className="mb-6" />
       <TabPanel idBase="users" value="staff" current={tab}>
         <StaffTab />

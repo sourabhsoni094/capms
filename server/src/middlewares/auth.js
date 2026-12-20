@@ -102,3 +102,9 @@ export function forbidWhileImpersonating(req, _res, next) {
   }
   next();
 }
+
+/** User must hold at least one of the listed permission keys. */
+export const requireAnyPermission =
+  (...perms) =>
+  (req, _res, next) =>
+    perms.some((p) => req.permissions?.has(p)) ? next() : next(ApiError.forbidden('You do not have permission to do this', { code: 'PERMISSION_DENIED' }));

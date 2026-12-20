@@ -19,7 +19,9 @@ const companySchema = new mongoose.Schema(
     },
     gstin: { type: String, trim: true, uppercase: true, default: '' },
     pan: { type: String, trim: true, uppercase: true, default: '' },
+    /** Public path of the logo under the API base; `logoKey` is where the file is stored. */
     logoUrl: { type: String, default: '' },
+    logoKey: { type: String, default: '', select: false },
     status: {
       type: String,
       enum: Object.values(COMPANY_STATUS),

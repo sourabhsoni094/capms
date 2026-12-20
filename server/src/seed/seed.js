@@ -6,9 +6,12 @@ import { requestContext } from '../config/context.js';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { connectDB, disconnectDB } from '../config/db.js';
-import { AuditLog, Company, Counter, Coupon, LetterTemplate, LoginHistory, OneTimeToken, Plan, PlanPayment, RefreshToken, Role, Setting, Subscription, User } from '../models/index.js';
+import { Company, Coupon, Plan, Role, User } from '../models/index.js';
 import { loadSettings } from '../services/settings.service.js';
+import { createFirmDefaults } from '../services/firmDefaults.js';
 import { seedBilling } from './seedBilling.js';
+import { seedFirm } from './seedFirm.js';
+import { seedWork } from './seedWork.js';
 import { computeEntitlements } from '../services/entitlement.service.js';
 
 export const DEMO_PASSWORD = 'Demo@12345';
@@ -88,29 +91,12 @@ const PLAN_DEFS = [
   },
 ];
 
-const ROLE_TEMPLATES = {
-  Partner: { description: 'Firm partner with broad access', permissions: MODULE_LIST.flatMap((m) => [`${m}.view`, `${m}.create`, `${m}.edit`]) },
-  Manager: {
-    description: 'Manages team work, approvals and clients',
-    permissions: [
-      'users.view', 'attendance.view', 'attendance.approve', 'leave.view', 'leave.approve',
-      'timesheet.view', 'timesheet.approve', 'tasks.view', 'tasks.create', 'tasks.edit', 'tasks.assign',
-      'workboard.view', 'clients.view', 'clients.create', 'clients.edit', 'billing.view', 'drive.view', 'drive.create',
-    ],
-  },
-  'Article Assistant': { description: 'Trainee working on assigned tasks', permissions: ['clients.view', 'drive.view', 'drive.create'] },
-  Accountant: {
-    description: 'Handles billing and payroll',
-    permissions: ['clients.view', 'billing.view', 'billing.create', 'billing.edit', 'billing.send', 'billing.record_payment', 'payroll.view', 'payroll.generate'],
-  },
-};
-
 export async function seed({ wipe = true } = {}) {
   return requestContext.runUnscoped(async () => {
     if (env.isProd) throw new Error('Refusing to run the demo seed in production');
     if (wipe) {
       await Promise.all(
-        [User, Company, Role, RefreshToken, OneTimeToken, LoginHistory, AuditLog, Plan, Coupon, Subscription, PlanPayment, Counter, Setting, LetterTemplate].map((M) => M.deleteMany({})),
+        Object.values(mongoose.models).map((M) => M.deleteMany({})),
       );
       await loadSettings();
     }
@@ -175,12 +161,10 @@ export async function seed({ wipe = true } = {}) {
       company.ownerId = owner._id;
       await company.save();
 
-      const roles = {};
-      for (const [name, tpl] of Object.entries(ROLE_TEMPLATES)) {
-        roles[name] = await Role.create({ ...tpl, name, scope: 'company', companyId: company._id, createdBy: owner._id });
-      }
+      const roles = await createFirmDefaults(company._id, owner._id);
+      const staff = [];
       for (const [name, email, roleName] of def.employees) {
-        await User.create({
+        const user = await User.create({
           name,
           email,
           password: DEMO_PASSWORD,
@@ -191,7 +175,10 @@ export async function seed({ wipe = true } = {}) {
           companyId: company._id,
           createdBy: owner._id,
         });
+        staff.push(user);
       }
+      await seedFirm(company, owner, staff);
+      await seedWork(company, owner, staff);
     }
 
     // One company with an expired plan, to demo the billing-only state.

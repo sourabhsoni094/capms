@@ -80,6 +80,76 @@ export const EMPLOYEE_SELF_SERVICE = Object.freeze([
   'drive.view',
 ]);
 
+/** Any of these lets someone see every employee's attendance, not just their own. */
+export const ATTENDANCE_TEAM_PERMISSIONS = Object.freeze(['attendance.approve', 'attendance.edit', 'attendance.export']);
+
+/** Any of these lets someone see every employee's leave. */
+export const LEAVE_TEAM_PERMISSIONS = Object.freeze(['leave.approve', 'leave.edit', 'leave.delete']);
+
+/** Any of these lets someone see every employee's hours. */
+export const TIMESHEET_TEAM_PERMISSIONS = Object.freeze(['timesheet.approve', 'timesheet.export']);
+
+/** Any of these lets someone see everyone's payslips. */
+export const PAYROLL_TEAM_PERMISSIONS = Object.freeze(['payroll.create', 'payroll.generate', 'payroll.finalise', 'payroll.export']);
+
+/** Any of these lets someone see every task, not just those they were given or made themselves. */
+export const TASK_TEAM_PERMISSIONS = Object.freeze(['tasks.assign', 'tasks.edit', 'tasks.delete']);
+
+/** Checklist wording for firm roles where the action name alone is unclear. */
+export const PERMISSION_LABELS = Object.freeze({
+  'users.create': 'Add departments & branches',
+  'users.edit': 'Edit employees & see personal details',
+  'users.delete': 'Delete departments & branches',
+  'users.invite': 'Invite employees',
+  'attendance.view': 'View own',
+  'attendance.create': 'Clock in & out',
+  'attendance.edit': "Edit everyone's days",
+  'attendance.delete': 'Clear edited days',
+  'attendance.approve': 'See everyone & approve corrections',
+  'attendance.export': 'See everyone & export',
+  'leave.view': 'View own',
+  'leave.create': 'Apply for leave',
+  'leave.edit': 'Change balances',
+  'leave.delete': 'Cancel approved leave',
+  'leave.approve': 'See everyone & approve',
+  'timesheet.view': 'View own',
+  'timesheet.create': 'Log own hours',
+  'timesheet.edit': 'Edit own hours',
+  'timesheet.delete': 'Reopen approved weeks',
+  'timesheet.approve': 'See everyone & approve weeks',
+  'timesheet.export': 'See everyone & export reports',
+  'payroll.view': 'View own payslips',
+  'payroll.create': 'See everyone & add bonuses',
+  'payroll.edit': 'Edit salary & bank details',
+  'payroll.delete': 'Reopen & delete a month',
+  'payroll.finalise': 'See everyone & finalise',
+  'payroll.export': 'See everyone, bank file & export',
+  'payroll.generate': 'See salaries & run payroll',
+  'tasks.view': 'View own',
+  'tasks.create': 'Add tasks for oneself',
+  'tasks.edit': "Edit everyone's tasks",
+  'tasks.delete': 'Delete tasks',
+  'tasks.assign': 'See everyone & give out tasks',
+  'workboard.view': 'Use the board',
+  'clients.view': 'See clients & their documents',
+  'clients.create': 'Add & import clients',
+  'drive.view': 'See what is shared with them',
+  'drive.create': 'Add files & folders of their own',
+  'drive.edit': 'See & change everything',
+  'drive.delete': 'Delete for good',
+  'drive.share': 'Share files & folders',
+  'billing.view': 'See invoices & payments',
+  'billing.create': 'Make drafts',
+  'billing.edit': 'Edit & delete drafts',
+  'billing.delete': 'Credit notes & cancelling',
+  'billing.send': 'Issue & email invoices',
+  'letters.view': 'View own',
+  'letters.edit': 'Edit templates & unsent letters',
+  'letters.delete': 'Delete letters',
+  'letters.generate': "See everyone's & make letters",
+  'letters.send': 'Email letters to employees',
+});
+
 /* ---------------- Platform (Admin panel) permissions ---------------- */
 
 export const ADMIN_MODULES = Object.freeze({

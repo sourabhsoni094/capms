@@ -39,7 +39,15 @@ export function placeholderProblem(html) {
   return intact < tokens.length ? 'A placeholder is only partly formatted. Format all of it or none of it' : null;
 }
 
+/** Any of these lets someone see every employee's letters. */
+export const LETTER_TEAM_PERMISSIONS = Object.freeze(['letters.generate', 'letters.edit', 'letters.delete', 'letters.send']);
+
 export const letterTemplateSchema = z.object({
   title: z.string().trim().min(2, 'Title is required').max(150),
   body: z.string().min(1, 'The letter is empty').max(50_000, 'The letter is too long'),
 });
+
+const letterId = z.string().regex(/^[a-f\d]{24}$/i, 'Choose an employee');
+export const letterSchema = letterTemplateSchema.extend({ userId: letterId, type: z.enum(Object.keys(LETTER_TYPES)) });
+/** Which of the employee's addresses the letter goes to. */
+export const letterSendSchema = z.object({ to: z.enum(['signIn', 'personal']) });

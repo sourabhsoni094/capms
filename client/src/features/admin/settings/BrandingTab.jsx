@@ -4,6 +4,7 @@ import { BRAND_IMAGES, DEFAULT_PRIMARY_COLOR } from '@capms/shared';
 import { ImageIcon, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePermission } from '@/components/auth/usePermission';
+import { Field } from '@/components/ui/fields';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useConfirm } from '@/components/ui/confirm-dialog';
@@ -13,7 +14,7 @@ import { cn } from '@/lib/utils';
 import { fieldProps } from '@/features/auth/useZodForm';
 import { assetUrl } from '@/stores/settings';
 import { settingsApi } from './api';
-import { Field, SectionForm } from './SectionForm';
+import { SectionForm } from './SectionForm';
 
 const HINTS = {
   logoLight: 'Sidebar and sign-in page.',

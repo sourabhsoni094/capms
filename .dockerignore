@@ -1,4 +1,8 @@
 **/node_modules
 **/dist
 **/.env
+**/.env.*
+**/uploads
+backups
+.git
 **/coverage

@@ -3,9 +3,15 @@ import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { requestContext } from '../config/context.js';
 import { OneTimeToken } from '../models/index.js';
+import { autoClockOut } from '../services/attendance.service.js';
+import { emptyTrash } from '../services/drive.service.js';
+import { openLeaveYears } from '../services/leave.service.js';
+import { remindClients } from '../services/invoice.service.js';
+import { remindTasks, repeatTasks } from '../services/task.service.js';
+import { ensureSettings, settings } from '../services/settings.service.js';
 import { runBillingJobs } from '../services/billing/billing.service.js';
 
-/** Scheduled jobs. Phase 2+ adds plan expiry, reminders, attendance auto clock-out. */
+/** Scheduled jobs. */
 export function startJobs() {
   if (env.isTest) return;
 
@@ -16,6 +22,51 @@ export function startJobs() {
       .then((stats) => logger.info(stats, 'job: billing'))
       .catch((err) => logger.error({ err }, 'job failed: billing')),
   );
+
+  // Attendance: close forgotten days soon after each firm's cut-off time.
+  cron.schedule('*/10 * * * *', () =>
+    autoClockOut()
+      .then((stats) => stats.closed && logger.info(stats, 'job: auto clock-out'))
+      .catch((err) => logger.error({ err }, 'job failed: auto clock-out')),
+  );
+
+  // Leave: fix each firm's quotas once its leave year starts. Daily, so a missed day is caught.
+  cron.schedule('20 1 * * *', () =>
+    openLeaveYears()
+      .then((stats) => stats.opened && logger.info(stats, 'job: leave year'))
+      .catch((err) => logger.error({ err }, 'job failed: leave year')),
+  );
+
+  // Drive: delete what has been in the trash long enough.
+  cron.schedule('40 2 * * *', () =>
+    emptyTrash()
+      .then((stats) => stats.deleted && logger.info(stats, 'job: drive trash'))
+      .catch((err) => logger.error({ err }, 'job failed: drive trash')),
+  );
+
+  // Tasks: make the next one of everything that repeats. Hourly, so a missed run is caught soon.
+  cron.schedule('25 * * * *', () =>
+    repeatTasks()
+      .then((stats) => stats.made && logger.info(stats, 'job: repeating tasks'))
+      .catch((err) => logger.error({ err }, 'job failed: repeating tasks')),
+  );
+
+  // In the morning where the firms are: tasks that are due, and overdue invoices.
+  const morning = (time, name, job) =>
+    cron.schedule(
+      time,
+      () =>
+        job()
+          .then((stats) => logger.info(stats, `job: ${name}`))
+          .catch((err) => logger.error({ err }, `job failed: ${name}`)),
+      { timezone: settings().general.timezone },
+    );
+  ensureSettings()
+    .then(() => {
+      morning('0 8 * * *', 'task reminders', remindTasks);
+      morning('0 10 * * *', 'invoice reminders', remindClients);
+    })
+    .catch((err) => logger.error({ err }, 'jobs not scheduled: reminders'));
 
   // Housekeeping: drop used one-time tokens older than a day (TTL index handles expired ones).
   cron.schedule('15 3 * * *', () =>

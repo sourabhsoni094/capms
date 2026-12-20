@@ -7,7 +7,7 @@ import LoginPage from '@/features/auth/pages/LoginPage';
 describe('LoginPage', () => {
   it('validates email and password before submitting', async () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <LoginPage />
       </MemoryRouter>,
     );

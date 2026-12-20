@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CURRENCIES, DATE_FORMATS, formatDateIn, INDIAN_STATES, testEmailSchema, TIMEZONES } from '@capms/shared';
 import { Send } from 'lucide-react';
 import { toast } from 'sonner';
+import { Field, SelectField, SwitchField } from '@/components/ui/fields';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
@@ -18,7 +19,7 @@ import { fieldProps, useZodForm } from '@/features/auth/useZodForm';
 import { useAuthStore } from '@/stores/auth';
 import { settingsApi } from './api';
 import { BrandingTab } from './BrandingTab';
-import { Field, SecretField, SectionForm, SelectField, SwitchField } from './SectionForm';
+import { SecretField, SectionForm } from './SectionForm';
 import { StorageTab } from './StorageTab';
 
 // The text editor is large, so it loads only when this tab is opened.

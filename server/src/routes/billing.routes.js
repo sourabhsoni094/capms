@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { quoteSchema, ROLES, trialSchema, verifyPaymentSchema } from '@capms/shared';
+import { firmProfileSchema, quoteSchema, ROLES, trialSchema, verifyPaymentSchema } from '@capms/shared';
 import { z } from 'zod';
 import * as c from '../controllers/billing.controller.js';
 import { authenticate, authorize, forbidWhileImpersonating as notImpersonating } from '../middlewares/auth.js';
@@ -17,6 +17,8 @@ const ownerOnly = (req, _res, next) =>
 r.use(authenticate, authorize(ROLES.COMPANY), ownerOnly);
 
 r.get('/', h(c.state));
+// Same as in Settings, but reachable before the first payment: the state decides CGST/SGST or IGST.
+r.put('/details', validate({ body: firmProfileSchema }), h(c.updateDetails));
 r.get('/payments', h(c.myPayments));
 r.get('/payments/:id/receipt', validate(id), h(c.receipt));
 r.post('/quote', validate({ body: quoteSchema }), h(c.quote));

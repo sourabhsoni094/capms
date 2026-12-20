@@ -13,6 +13,7 @@ import {
 import { useLogout } from '@/features/auth/useLogout';
 import { useTheme } from '@/lib/theme';
 import { useAuthStore } from '@/stores/auth';
+import { NotificationBell } from './NotificationBell';
 
 const ROLE_LABEL = { admin: 'Platform admin', company: 'Firm admin', employee: 'Employee' };
 
@@ -30,6 +31,7 @@ export function Topbar({ onMenu, profilePath }) {
       <Button variant="ghost" size="icon" onClick={toggle} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
         {theme === 'dark' ? <Sun /> : <Moon />}
       </Button>
+      <NotificationBell />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button className="flex items-center gap-2 rounded-md p-1 pr-2 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

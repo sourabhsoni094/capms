@@ -2,7 +2,7 @@
 
 Practice management for Chartered Accountant firms. The platform **Admin** sells plans; **Company** accounts (CA firms) run their staff, clients, work and billing; **Employees** do their daily work.
 
-The build plan is in [`ca-practice-build-prompt.md`](ca-practice-build-prompt.md) (10 phases). This README tracks what is built.
+The task list is in [ROADMAP.md](ROADMAP.md). To put it on a server, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 Build order (changed at the owner's request): **Admin panel first, module by module, then Company, then Employee.**
 
@@ -14,8 +14,25 @@ Build order (changed at the owner's request): **Admin panel first, module by mod
 | Admin 3 | Payments & subscriptions (Razorpay interface + mock provider, webhook, expiry job, receipts) | **Done** |
 | Admin 4 | Platform users & roles: staff invites, roles with a permission checklist, user directory | **Done** |
 | Admin 5 | System settings: general, branding, letters, email, payments, file storage, maintenance | **Done** |
-| Admin 6-7 | Audit log, Admin dashboard | Planned |
-| Company, then Employee | Employees/roles, attendance/leave, clients/tasks/calendar, timesheet/billing, payroll, drive, letters | Planned |
+| Admin 6 | Audit log: filters, before/after detail, CSV export, activity tab per company | **Done** |
+| Admin 7 | Admin dashboard: totals, monthly revenue, firms by plan, expiring plans, recent payments | **Done** |
+| Company 1 | Plan & billing page: checkout, coupons, trial, upgrade, scheduled downgrade, receipts, limits | **Done** |
+| Company 2 | Employees & organisation: profiles, pay, documents, departments, designations, branches | **Done** |
+| Company 3 | Custom roles with a permission checklist limited to the plan's modules | **Done** |
+| Company 4 | Firm settings: details, logo, shifts, holidays, leave types, pay components, invoices, letters, emails | **Done** |
+| Company 5 | Attendance: clock in/out, network and location rules, register, Excel export, corrections | **Done** |
+| Company 6 | Leave: balances, carry-forward, one or two approval steps, team calendar | **Done** |
+| Company 7 | Clients: contacts, services and fees, documents, CSV import and export | **Done** |
+| Company 8 | Workboard: board and list, checklists, comments, files, repeating and compliance tasks | **Done** |
+| Company 9 | Task calendar with leave and holidays | **Done** |
+| Company 10 | Timesheets: weekly entry, approval, hours reports | **Done** |
+| Company 11 | GST invoices, receipts, credit notes, ageing, reminders | **Done** |
+| Company 12 | Payroll: monthly run, PF/ESI/PT/TDS, payslips, bank file | **Done** |
+| Company 13 | Drive: folders, sharing, search, trash | **Done** |
+| Company 14 | Letters for employees: fill in, edit, PDF, email | **Done** |
+| Company 15 | Dashboards for the firm and for each employee | **Done** |
+| Employee | The same pages, limited to one's own records unless a role allows more | **Done** |
+| Deployment | Docker setup with HTTPS, daily backups and health checks | **Written, images not built yet** |
 
 ## Repository layout
 
@@ -35,7 +52,7 @@ packages/shared/   Roles, module + permission keys, Zod schemas shared by client
 
 ## Quick start
 
-Requires Node 20+ (tested on 22).
+Requires Node 20.19+ (tested on 22).
 
 ```bash
 npm install
@@ -77,6 +94,7 @@ docker compose exec server node src/seed/seed.js
 | Company (owner) | owner@sharma-ca.test | Demo@12345 |
 | Company (owner) | owner@iyerpatel.test | Demo@12345 |
 | Employee (Manager) | priya@sharma-ca.test | Demo@12345 |
+| Employee (Accountant) | neha@sharma-ca.test | Demo@12345 |
 | Employee (Article Assistant) | arjun@sharma-ca.test | Demo@12345 |
 | Company, expired plan | owner@expired.test | Demo@12345 |
 
@@ -145,7 +163,7 @@ The email, payment, storage, GST, grace period, platform and receipt values abov
 - **Password policy**: at least 8 characters, with upper, lower, number and symbol (shared Zod schema, enforced on both sides).
 - **Reset links** expire in 15 minutes and work once. A reset signs out every device. Changing your password signs out every *other* device.
 - **2FA**: optional emailed 6-digit code, 10-minute expiry, 5 attempts. TOTP is a stretch goal.
-- **Signup**: register firm -> verify email -> sign in. With no plan yet, the firm has *billing-only* access, and Phase 2 adds plan checkout there.
+- **Signup**: register firm -> verify email -> sign in. With no plan yet, the firm has *billing-only* access: it can only open the Plan page, where it picks a plan or starts a trial.
 - **Invites**: the Company invites an employee -> email link (72 hours) -> employee sets a password.
 - **Expired plan**: Company users can reach only the Plan page. Employees can't sign in.
 - **Login history** (IP, user agent, result) is recorded for every attempt and shown on the Profile page.
@@ -224,12 +242,82 @@ Errors: `{ "success": false, "data": null, "message": "...", "code": "PERMISSION
 - **Maintenance mode** returns `503 MAINTENANCE` to everyone except platform admins. Firm sessions are kept and resume afterwards.
 - `GET /settings/public` (no login) gives the client the app name, support contacts, date format, timezone, currency and maintenance notice.
 
+## Admin dashboard
+
+- `GET /admin/dashboard` returns company counts, firms by plan and expiring plans to people with `companies.view`, and revenue and recent payments to people with `payments.view`. Parts a person may not see are `null`.
+- Revenue is what was collected minus refunds, GST included, for the last 12 months in the platform time zone. A refund counts in the month it was made. Only the platform currency is charted; other currencies are totalled in a note.
+- "Expiring soon" means live plans ending within 14 days, plus those in their grace period. The Companies filter uses the same rule.
+
+## Audit log
+
+- `GET /admin/audit-logs` (filters: `action` as one action or a group key, `person`, `firm`, `companyId`, `from`, `to`) and `/admin/audit-logs/export` (newest 20,000 rows). There is no route that edits or deletes entries.
+- To record something, call `audit(req, 'area.action', { entity, entityId, meta })` and add the action with its label to [audit.js](packages/shared/src/audit.js); a test fails if the label is missing. Put old and new values in `meta.changes` with `changesBetween()`. Never put secrets in `meta`.
+- Covers sign-ins (including failures), firms, plans, coupons, payments, staff and roles, settings, view-as and CSV exports. During view-as the admin is shown as the actor.
+- Date filters here and on Payments mean whole days in the platform time zone. Entries are kept forever.
+
 ## Files, branding and letters
 
 - **Files** go through `storage` in [storage.service.js](server/src/services/storage.service.js): `put`, `get`, `remove` and `signedUrl` (short-lived links that work without signing in, so check permissions before creating one). Keys are built by the server and are the same on every driver. Switching location does not copy files: copy them with the same keys first, then confirm in the form.
 - **Branding:** main colour (must reach 4.5:1 contrast on white; dark mode derives a lighter shade), footer text, logo, logo for dark backgrounds, tab icon and sign-in picture. Images are checked by content, not name; SVG is refused because it can carry scripts. They are served publicly from `GET /settings/branding/:slot`.
-- **Letter templates** (`/admin/letter-templates`): offer, joining, experience and NOC, each with a built-in default that "Reset to default" restores. Saved HTML is rebuilt by [letterHtml.js](server/src/utils/letterHtml.js) from a short list of tags. Placeholders are listed in [letters.js](packages/shared/src/letters.js); unknown or half-formatted ones are refused. Generating letters for employees comes with the Company Letters module (C14).
+- **Letter templates** (`/admin/letter-templates`): offer, joining, experience and NOC, each with a built-in default that "Reset to default" restores. Saved HTML is rebuilt by [letterHtml.js](server/src/utils/letterHtml.js) from a short list of tags. Placeholders are listed in [letters.js](packages/shared/src/letters.js); unknown or half-formatted ones are refused. Letters for employees are made under **Letters**.
 - If `npm install <package> -w server` crashes with `Cannot read properties of null (reading 'location')`, that is an npm bug: add the package to `server/package.json` by hand and run a plain `npm install`.
+
+## Company panel
+
+**Plan & billing** (`/company/plan`, owner only, open even after the plan ends)
+- Billing details (state, GSTIN) are asked for before the first payment, because the state decides between CGST + SGST and IGST.
+- An upgrade starts at once, with credit for unused time. A cheaper plan is scheduled for the end of the paid period.
+- The user and storage limits are enforced by the API. A limit of 0 means none. Only active clients count towards the client limit.
+- With the mock gateway, checkout offers a test payment and a simulated failure. Payments are blocked during view-as.
+
+**Employees** (`/company/employees`)
+- Pay and bank details are visible to the owner and to roles with `payroll.edit` or `payroll.generate`. Account numbers are encrypted, and the audit log records only which pay fields changed.
+- Personal details and documents need `users.edit`. Documents open through links that expire after five minutes.
+- The sign-in email is fixed once the invite is accepted. Nobody can manage a person who has more access than they do.
+
+**Roles** (`/company/roles`): nobody can grant a permission they do not hold. Every employee always has the self-service permissions, shown ticked and locked.
+
+**Settings** (`/company/settings`): tabs follow the plan's modules. Letters start from the platform's text until the firm edits them.
+
+## Attendance
+
+- Days are judged by the employee's shift, or the firm's default: late after the grace period, then half day or absent by hours worked. The rules are pure functions in `packages/shared/src/attendance.js`.
+- One clock-in and one clock-out per day, in the platform time zone. Shifts cannot cross midnight. The owner is not tracked.
+- Optional rules: allowed network addresses, recorded location, and clocking only near a branch. Browsers share a location only over HTTPS or on localhost, and behind a proxy the API must see the real client address.
+- People who forget to clock out are closed at the firm's cut-off with their shift's end time (a job runs every 10 minutes).
+- Seeing the register needs `attendance.approve`, `attendance.edit` or `attendance.export`. Nobody except a firm login can change or approve their own attendance.
+
+## Leave, work and hours
+
+- **Leave:** each leave year fixes everyone's quota when it starts, so a later change to a leave type does not rewrite the past. Nobody approves their own leave.
+- **Tasks:** `tasks.assign`, `tasks.edit` or `tasks.delete` shows everyone's tasks; others see those they were given or made. Compliance due dates are templates in `packages/shared`: **check them against current law before relying on them.** DIR-3 KYC is left out.
+- **Timesheets:** weeks run from Monday. Approved hours are locked and can be billed once.
+
+## Billing
+
+- Drafts have no number. Issuing one gives the next number in the financial year (`INV/26-27/00001`), and it cannot be edited afterwards: use a credit note, or cancel it while nothing is paid.
+- CGST + SGST or IGST follows the place of supply. The sums are pure functions in [invoice.js](packages/shared/src/invoice.js).
+- Reminders to clients are off until the firm sets the number of days in Settings.
+
+## Payroll
+
+- Pay is worked out from the salary, pay components, attendance and unpaid leave ([payroll.js](packages/shared/src/payroll.js)). A run is a draft until it is made final.
+- **Have an accountant check the components before the first real run.** PF, ESI and their limits are editable values. Professional tax is one flat amount, though states use slabs. TDS is entered for each employee, not computed. One-off amounts do not attract PF or ESI.
+
+## Drive
+
+- People see what they made and what is shared with them, directly, by role or with everyone. Sharing a folder shares all that is in it, and the strongest access counts. `drive.edit` sees and changes everything.
+- Files are up to 25 MB and checked by content. Deleted items stay in the trash for 30 days and use storage until then.
+
+## Letters
+
+- A letter is filled in from the employee's record. It cannot be saved while a `{placeholder}` is left. The salary is only filled in for people who may see pay.
+- The employee sees a letter once it has been emailed to them, and from then on its words are fixed.
+- PDFs use the built-in fonts, which have no rupee sign (printed as "Rs." or "INR") and no Indian scripts. Names in Devanagari, for example, will not print.
+
+## Reports and exports
+
+Employees, attendance, leave balances, tasks, hours, clients, invoices, payments, ageing, payroll and the bank file can be exported. Admins have **Firm Usage**, which shows counts per firm and never a firm's clients or money.
 
 ## Phase 1 decisions (open for review)
 
@@ -237,4 +325,4 @@ Errors: `{ "success": false, "data": null, "message": "...", "code": "PERMISSION
 - **Language**: JavaScript (ESM) across client, server and shared, so shared Zod schemas need no build step.
 - **bcryptjs** instead of native `bcrypt`: same algorithm, no native build on Windows or Alpine.
 - **One login per email** across the platform.
-- **Admin modules** (section 6.6 of the build plan): read as the platform's own internal team plus cross-company read-only reports, as the plan suggests. Confirm this against the existing system.
+- **Admin modules** (section 6.6 of the build plan): cross-company read-only reports only. The admin panel has no clients, tasks, attendance or payroll of its own, by decision of 21 December 2026.

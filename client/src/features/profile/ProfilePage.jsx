@@ -8,6 +8,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Switch } from '@/components/ui/form-controls';
 import { FormField } from '@/components/ui/form-field';
 import { PasswordInput } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
@@ -113,6 +114,35 @@ function TwoFactorCard() {
   );
 }
 
+function EmailCard() {
+  const user = useAuthStore((s) => s.user);
+  const setUser = useAuthStore((s) => s.setUser);
+  const [busy, setBusy] = useState(false);
+  const save = async (email) => {
+    setBusy(true);
+    try {
+      const res = await authApi.setEmailNotifications(email);
+      setUser({ ...user, emailNotifications: res.data.emailNotifications });
+      toast.success(res.message);
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Notifications</CardTitle>
+        <CardDescription>Messages always appear under the bell. Emails about your account and security are always sent.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Switch id="emailNotifications" checked={user.emailNotifications !== false} onChange={save} disabled={busy} label="Also send me emails" />
+      </CardContent>
+    </Card>
+  );
+}
+
 function LoginHistoryCard() {
   const { data, isLoading, isError } = useQuery({
     queryKey: ['login-history'],
@@ -209,6 +239,7 @@ export default function ProfilePage() {
         <div className="grid gap-6 lg:grid-cols-2">
           <ChangePasswordCard />
           <TwoFactorCard />
+          <EmailCard />
         </div>
       )}
       <div className="mt-6">

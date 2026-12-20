@@ -45,6 +45,14 @@ export function RequirePermission({ permission, module }) {
 export function GuestOnly() {
   const { status, user } = useAuthStore();
   if (status === 'loading') return <FullScreenLoader />;
-  if (status === 'authenticated') return <Navigate to={homePathFor(user.role)} replace />;
+  if (status === 'authenticated') {
+    // The router keeps this screen up until the dashboard's code has loaded, so show that it is.
+    return (
+      <>
+        <Navigate to={homePathFor(user.role)} replace />
+        <FullScreenLoader />
+      </>
+    );
+  }
   return <Outlet />;
 }

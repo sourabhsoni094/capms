@@ -1,7 +1,7 @@
 import { Coupon, Plan } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { escapeRegex } from '../utils/pagination.js';
-import { audit } from './audit.service.js';
+import { audit, changesBetween } from './audit.service.js';
 
 const toJSON = (c) => ({ ...c, id: String(c._id) });
 
@@ -30,6 +30,14 @@ export async function createCoupon(req, data) {
   return toJSON(coupon.toObject());
 }
 
+const AUDITED_FIELDS = ['code', 'description', 'type', 'value', 'maxRedemptions', 'validFrom', 'validTo', 'plans', 'billingCycles', 'status'];
+
+/** The coupon as the audit log shows it: plan names instead of ids. */
+async function describeCoupon(coupon) {
+  const plans = await Plan.find({ _id: { $in: coupon.planIds } }).setOptions({ withDeleted: true }).select('name').lean();
+  return { ...coupon.toObject(), plans: plans.map((p) => p.name).sort() };
+}
+
 export async function updateCoupon(req, id, data) {
   const coupon = await Coupon.findById(id);
   if (!coupon) throw ApiError.notFound('Coupon not found');
@@ -37,9 +45,10 @@ export async function updateCoupon(req, id, data) {
   if (data.code !== coupon.code && (await Coupon.exists({ code: data.code, _id: { $ne: id } }))) {
     throw ApiError.conflict('A coupon with this code already exists', { code: 'DUPLICATE' });
   }
+  const before = await describeCoupon(coupon);
   coupon.set({ ...data, updatedBy: req.user._id });
   await coupon.save();
-  await audit(req, 'coupon.updated', { entity: 'Coupon', entityId: coupon._id, meta: { code: coupon.code } });
+  await audit(req, 'coupon.updated', { entity: 'Coupon', entityId: coupon._id, meta: { code: coupon.code, changes: changesBetween(before, await describeCoupon(coupon), AUDITED_FIELDS) } });
   return toJSON(coupon.toObject());
 }
 

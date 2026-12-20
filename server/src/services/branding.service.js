@@ -12,7 +12,7 @@ async function swapImage(req, slot, image) {
   const old = await Setting.findOneAndUpdate(
     { companyId: null, section: 'branding' },
     { $set: { [`values.${slot}`]: image, updatedBy: req.user._id }, $setOnInsert: { companyId: null, section: 'branding' } },
-    { upsert: true, new: false },
+    { upsert: true, returnDocument: 'before' },
   ).lean();
   return old?.values?.[slot]?.key;
 }

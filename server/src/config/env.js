@@ -60,6 +60,8 @@ if (!parsed.success) {
 
 export const env = Object.freeze({
   ...parsed.data,
+  // A site on HTTPS must never send its sign-in cookie in the open.
+  COOKIE_SECURE: parsed.data.COOKIE_SECURE || (parsed.data.NODE_ENV === 'production' && parsed.data.CLIENT_URL.startsWith('https://')),
   isProd: parsed.data.NODE_ENV === 'production',
   isTest: parsed.data.NODE_ENV === 'test',
 });

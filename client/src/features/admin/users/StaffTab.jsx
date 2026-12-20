@@ -21,7 +21,7 @@ import { useDebounced } from '@/lib/useDebounced';
 import { fieldProps, useZodForm } from '@/features/auth/useZodForm';
 import { useAuthStore } from '@/stores/auth';
 import { rolesApi, staffApi } from './api';
-import { Pager, SearchInput, StatusOptions, UserStatusBadge } from './shared';
+import { Pager, SearchInput, StatusOptions, UserStatusBadge } from '@/components/ui/list-controls';
 
 /** Invite (no user) or edit. Mounted only while open, so defaults are always fresh. */
 function StaffDialog({ user, roles, isSelf, onClose }) {

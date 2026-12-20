@@ -30,6 +30,7 @@
     --radius: 0.5rem;
   }
   .dark {
+    color-scheme: dark;
     --background: 222 47% 7%;
     --foreground: 210 40% 96%;
     --card: 222 40% 10%;
@@ -91,5 +92,65 @@
   }
   .letter blockquote {
     @apply border-l-2 pl-4 italic;
+  }
+}
+
+/* The task calendar, in the app's own colours. Outside @layer, or Tailwind drops class names it does not see in our code. */
+.fc {
+  --fc-border-color: hsl(var(--border));
+  --fc-page-bg-color: hsl(var(--card));
+  --fc-today-bg-color: hsl(var(--primary) / 0.08);
+  --fc-list-event-hover-bg-color: hsl(var(--accent));
+  --fc-neutral-bg-color: hsl(var(--muted));
+  --fc-highlight-color: hsl(var(--primary) / 0.15);
+  --fc-button-bg-color: hsl(var(--background));
+  --fc-button-border-color: hsl(var(--input));
+  --fc-button-text-color: hsl(var(--foreground));
+  --fc-button-hover-bg-color: hsl(var(--accent));
+  --fc-button-hover-border-color: hsl(var(--input));
+  --fc-button-active-bg-color: hsl(var(--primary));
+  --fc-button-active-border-color: hsl(var(--primary));
+  --fc-bg-event-opacity: 1;
+  @apply text-sm;
+}
+.fc .fc-button-primary:not(:disabled).fc-button-active {
+  color: hsl(var(--primary-foreground));
+}
+.fc .fc-toolbar {
+  @apply flex-wrap gap-2;
+}
+.fc .fc-toolbar-title {
+  @apply text-lg font-semibold;
+}
+.fc .fc-event {
+  cursor: pointer;
+}
+.fc .fc-list-event {
+  color: inherit;
+}
+.fc .cal-holiday {
+  background-color: hsl(var(--warning) / 0.16);
+}
+.fc .cal-leave {
+  background-color: hsl(var(--muted-foreground) / 0.12);
+}
+.fc .fc-bg-event span {
+  @apply text-muted-foreground;
+}
+/* Every task lasts whole days, so the list needs no time column. */
+.fc .fc-list-event-time {
+  display: none;
+}
+.fc .fc-list-event .truncate {
+  white-space: normal;
+}
+@media (max-width: 639px) {
+  .fc .fc-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .fc .fc-toolbar-chunk {
+    display: flex;
+    justify-content: center;
   }
 }

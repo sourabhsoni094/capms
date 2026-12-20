@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { PlugZap } from 'lucide-react';
 import { toast } from 'sonner';
+import { Field, SelectField, SwitchField } from '@/components/ui/fields';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { errorMessage } from '@/lib/api';
 import { settingsApi } from './api';
-import { Field, SecretField, SectionForm, SelectField, SwitchField } from './SectionForm';
+import { SecretField, SectionForm } from './SectionForm';
 
 function TestStorage({ disabled }) {
   const [busy, setBusy] = useState(false);

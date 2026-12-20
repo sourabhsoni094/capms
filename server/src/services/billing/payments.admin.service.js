@@ -1,7 +1,10 @@
 import mongoose from 'mongoose';
 import { Company, PlanPayment } from '../../models/index.js';
 import { ApiError } from '../../utils/ApiError.js';
+import { toCsv } from '../../utils/csv.js';
+import { dayRange } from '../../utils/dateRange.js';
 import { escapeRegex } from '../../utils/pagination.js';
+import { settings } from '../settings.service.js';
 
 const STATUSES = ['created', 'paid', 'failed', 'refunded', 'partially_refunded'];
 
@@ -11,10 +14,8 @@ export function buildFilter({ status, companyId, planId, from, to, search, kind 
   if (['new', 'renewal', 'upgrade'].includes(kind)) f.kind = kind;
   if (/^[a-f\d]{24}$/i.test(companyId || '')) f.companyId = new mongoose.Types.ObjectId(companyId);
   if (/^[a-f\d]{24}$/i.test(planId || '')) f.planId = new mongoose.Types.ObjectId(planId);
-  const range = {};
-  if (from && !Number.isNaN(Date.parse(from))) range.$gte = new Date(from);
-  if (to && !Number.isNaN(Date.parse(to))) range.$lte = new Date(new Date(to).getTime() + 86_399_999);
-  if (Object.keys(range).length) f.createdAt = range;
+  const range = dayRange(from, to, settings().general.timezone);
+  if (range) f.createdAt = range;
   if (search) {
     const rx = new RegExp(escapeRegex(String(search).slice(0, 60)), 'i');
     f.$or = [{ receiptNo: rx }, { providerOrderId: rx }, { providerPaymentId: rx }, { 'billTo.name': rx }, { 'billTo.email': rx }];
@@ -84,12 +85,6 @@ export async function getPayment(id) {
   return { ...toItem(p), company: company ? { id: String(company._id), name: company.name, email: company.email, status: company.status } : null };
 }
 
-const csvCell = (v) => {
-  const s = v == null ? '' : v instanceof Date ? v.toISOString() : String(v);
-  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-  return `"${safe.replace(/"/g, '""')}"`;
-};
-
 export async function exportPaymentsCsv(q) {
   const items = await PlanPayment.find(buildFilter(q)).sort({ createdAt: -1 }).limit(20_000).lean();
   const header = ['Date', 'Receipt', 'Company', 'GSTIN', 'State', 'Plan', 'Cycle', 'Kind', 'Amount', 'Credit', 'Discount', 'Coupon', 'Taxable', 'CGST', 'SGST', 'IGST', 'Total', 'Refunded', 'Status', 'Provider', 'Order ID', 'Payment ID'];
@@ -98,7 +93,7 @@ export async function exportPaymentsCsv(q) {
     p.amount, p.credit, p.discount, p.couponCode, p.taxableAmount, p.tax?.cgst, p.tax?.sgst, p.tax?.igst, p.total, p.refundedAmount,
     p.status, p.provider, p.providerOrderId, p.providerPaymentId,
   ]);
-  return [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
+  return toCsv([header, ...rows]);
 }
 
 export const paymentItem = toItem;

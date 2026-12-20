@@ -2,9 +2,11 @@ import mongoose from 'mongoose';
 import { ROLES, USER_STATUS } from '@capms/shared';
 import { Company, LoginHistory, Plan, RefreshToken, User } from '../models/index.js';
 import { accessLevelOf } from '../models/Company.js';
+import { usageOf } from './limits.service.js';
 import { ApiError } from '../utils/ApiError.js';
+import { toCsv } from '../utils/csv.js';
 import { escapeRegex } from '../utils/pagination.js';
-import { audit } from './audit.service.js';
+import { audit, changesBetween } from './audit.service.js';
 import { assertCanSignIn, buildSession } from './auth.service.js';
 import { syncCompany } from './entitlement.service.js';
 import { signAccessToken } from './token.service.js';
@@ -13,14 +15,16 @@ import { adminSetSubscription } from './billing/billing.service.js';
 const DAY = 86_400_000;
 export const IMPERSONATION_TTL = '30m';
 
+/** Live plans that end within 14 days, or have ended and are in their grace period. */
+export const expiringFilter = () => ({ subscriptionStatus: { $in: ['active', 'trial'] }, planExpiresAt: { $ne: null, $lte: new Date(Date.now() + 14 * DAY) } });
+
 /** Translate list filters into a Mongo filter. */
 function buildFilter({ search, status, planId, subscription }) {
   const filter = {};
   if (status) filter.status = status;
   if (planId) filter.planId = planId === 'none' ? null : planId;
   if (subscription === 'expiring') {
-    filter.subscriptionStatus = { $in: ['active', 'trial'] };
-    filter.planExpiresAt = { $gte: new Date(), $lte: new Date(Date.now() + 14 * DAY) };
+    Object.assign(filter, expiringFilter());
   } else if (subscription) {
     filter.subscriptionStatus = subscription;
   }
@@ -76,13 +80,14 @@ export async function listCompanies(q) {
   return { items: items.map((c) => toListItem(c, counts)), total };
 }
 
-/** Usage vs limits. Clients and storage are counted once those modules exist. */
+/** Usage vs limits. */
 async function usage(company) {
+  const { storageGb, clients } = await usageOf(company._id);
   const counts = (await userCounts([company._id]))[String(company._id)] || { total: 0, active: 0 };
   return {
     employees: { used: counts.total, active: counts.active, limit: company.limits?.maxEmployees || 0 },
-    clients: { used: 0, limit: company.limits?.maxClients || 0 },
-    storageGb: { used: 0, limit: company.limits?.storageGb || 0 },
+    clients: { used: clients, limit: company.limits?.maxClients || 0 },
+    storageGb: { used: storageGb, limit: company.limits?.storageGb || 0 },
   };
 }
 
@@ -150,7 +155,11 @@ export async function assignPlan(req, id, { planId, billingCycle, subscriptionSt
   const plan = planId ? await Plan.findById(planId).lean() : null;
   if (planId && !plan) throw ApiError.badRequest('Plan not found', { code: 'PLAN_NOT_FOUND' });
 
-  const before = { planId: company.planId, subscriptionStatus: company.subscriptionStatus, planExpiresAt: company.planExpiresAt };
+  const oldPlan = company.planId && (await Plan.findById(company.planId).setOptions({ withDeleted: true }).select('name').lean());
+  const describe = (planName) => ({
+    plan: planName || null, billingCycle: company.billingCycle, subscriptionStatus: company.subscriptionStatus, planExpiresAt: company.planExpiresAt,
+  });
+  const before = describe(oldPlan?.name);
   company.set({ planId: plan?._id || null, billingCycle, subscriptionStatus, planExpiresAt, updatedBy: req.user._id });
   await syncCompany(company, plan);
   await company.save();
@@ -160,7 +169,7 @@ export async function assignPlan(req, id, { planId, billingCycle, subscriptionSt
     entity: 'Company',
     entityId: company._id,
     companyId: company._id,
-    meta: { before, after: { planId: company.planId, plan: plan?.name, subscriptionStatus, planExpiresAt, billingCycle } },
+    meta: { changes: changesBetween(before, describe(plan?.name), Object.keys(before)) },
   });
   return getCompany(id);
 }
@@ -199,22 +208,15 @@ export async function companyLoginHistory(id, { skip, limit }) {
   };
 }
 
-const csvCell = (v) => {
-  const s = v == null ? '' : v instanceof Date ? v.toISOString().slice(0, 10) : String(v);
-  // Neutralise spreadsheet formula injection and quote everything.
-  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-  return `"${safe.replace(/"/g, '""')}"`;
-};
-
 export async function exportCompaniesCsv(q) {
   const items = await Company.find(buildFilter(q)).sort({ createdAt: -1 }).limit(10_000).populate('planId', 'name').lean();
   const counts = await userCounts(items.map((c) => c._id));
   const header = ['Name', 'Email', 'Phone', 'City', 'GSTIN', 'PAN', 'Status', 'Plan', 'Subscription', 'Billing', 'Expires', 'Users', 'Max employees', 'Created'];
   const rows = items.map((c) => [
     c.name, c.email, c.phone, c.address?.city, c.gstin, c.pan, c.status, c.planId?.name || '', c.subscriptionStatus,
-    c.billingCycle, c.planExpiresAt, counts[String(c._id)]?.total || 0, c.limits?.maxEmployees, c.createdAt,
+    c.billingCycle, c.planExpiresAt?.toISOString().slice(0, 10), counts[String(c._id)]?.total || 0, c.limits?.maxEmployees, c.createdAt.toISOString().slice(0, 10),
   ]);
-  return [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
+  return toCsv([header, ...rows]);
 }
 
 /**

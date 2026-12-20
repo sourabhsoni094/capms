@@ -21,13 +21,15 @@ import {
 import { z } from 'zod';
 import * as plan from '../controllers/plan.controller.js';
 import * as company from '../controllers/company.controller.js';
+import * as audit from '../controllers/audit.controller.js';
 import * as billing from '../controllers/billing.controller.js';
 import * as settings from '../controllers/settings.controller.js';
+import * as dashboard from '../controllers/dashboard.controller.js';
 import * as files from '../controllers/file.controller.js';
 import * as letter from '../controllers/letter.controller.js';
 import * as platform from '../controllers/platform.controller.js';
 import { authenticate, authorize, requirePermission as can } from '../middlewares/auth.js';
-import { uploadImage } from '../middlewares/upload.js';
+import { uploadFile } from '../middlewares/upload.js';
 import { validate } from '../middlewares/validate.js';
 import { asyncHandler as h } from '../utils/asyncHandler.js';
 
@@ -36,6 +38,9 @@ const id = { params: z.object({ id: z.string().regex(/^[a-f\d]{24}$/i, 'Invalid 
 
 // Everything under /admin: platform admins only, then per-module permission.
 r.use(authenticate, authorize(ROLES.ADMIN));
+
+// No single permission: the service returns only the parts this person may see.
+r.get('/dashboard', h(dashboard.get));
 
 r.get('/plans', can('plans.view'), h(plan.list));
 r.post('/plans', can('plans.create'), validate({ body: planSchema }), h(plan.create));
@@ -49,6 +54,8 @@ r.post('/coupons', can('coupons.create'), validate({ body: couponSchema }), h(pl
 r.put('/coupons/:id', can('coupons.edit'), validate({ ...id, body: couponSchema }), h(plan.updateCoupon));
 r.delete('/coupons/:id', can('coupons.delete'), validate(id), h(plan.removeCoupon));
 
+r.get('/reports/usage', can('companies.view'), h(company.usageReport));
+r.get('/reports/usage/export', can('companies.view'), h(company.usageReportCsv));
 r.get('/companies', can('companies.view'), h(company.list));
 r.get('/companies/export', can('companies.view'), h(company.exportCsv));
 r.get('/companies/:id', can('companies.view'), validate(id), h(company.get));
@@ -87,7 +94,7 @@ for (const [section, body] of Object.entries(SETTINGS_SCHEMAS)) {
 r.post('/settings/email/test', can('system_settings.edit'), validate({ body: testEmailSchema }), h(settings.testEmail));
 r.post('/settings/storage/test', can('system_settings.edit'), h(settings.testStorage));
 for (const [slot, { maxMb }] of Object.entries(BRAND_IMAGES)) {
-  r.post(`/settings/branding/${slot}`, can('system_settings.edit'), uploadImage(maxMb), h(files.setBrandImage(slot)));
+  r.post(`/settings/branding/${slot}`, can('system_settings.edit'), uploadFile(maxMb), h(files.setBrandImage(slot)));
   r.delete(`/settings/branding/${slot}`, can('system_settings.edit'), h(files.removeBrandImage(slot)));
 }
 
@@ -95,5 +102,9 @@ const letterType = { params: z.object({ type: z.enum(Object.keys(LETTER_TYPES)) 
 r.get('/letter-templates', can('system_settings.view'), h(letter.list));
 r.put('/letter-templates/:type', can('system_settings.edit'), validate({ ...letterType, body: letterTemplateSchema }), h(letter.update));
 r.delete('/letter-templates/:type', can('system_settings.edit'), validate(letterType), h(letter.reset));
+
+// Read-only on purpose: there is no way to edit or delete an entry.
+r.get('/audit-logs', can('audit_log.view'), h(audit.list));
+r.get('/audit-logs/export', can('audit_log.export'), h(audit.exportCsv));
 
 export default r;

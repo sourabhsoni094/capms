@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Building2, ChevronLeft, ChevronRight, Download, Eye, Search } from 'lucide-react';
 import { toast } from 'sonner';
@@ -39,9 +39,10 @@ export function useViewAs() {
 }
 
 export default function CompaniesPage() {
+  const [params] = useSearchParams(); // the dashboard links here with a filter
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
-  const [subscription, setSubscription] = useState('');
+  const [subscription, setSubscription] = useState(() => params.get('subscription') || '');
   const [planId, setPlanId] = useState('');
   const [page, setPage] = useState(1);
   const [exporting, setExporting] = useState(false);

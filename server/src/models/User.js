@@ -27,6 +27,8 @@ const userSchema = new mongoose.Schema(
     failedLoginAttempts: { type: Number, default: 0, select: false },
     lockUntil: { type: Date, default: null, select: false },
     passwordChangedAt: { type: Date, default: null },
+    /** The bell always works; this turns off the emails. */
+    emailNotifications: { type: Boolean, default: true },
     lastLoginAt: { type: Date, default: null },
   },
   { timestamps: true },
@@ -72,6 +74,7 @@ userSchema.methods.toSafeJSON = function toSafeJSON() {
     companyId: companyId ? String(companyId) : null,
     emailVerified: this.emailVerified,
     twoFactorEnabled: this.twoFactorEnabled,
+    emailNotifications: this.emailNotifications !== false,
     lastLoginAt: this.lastLoginAt,
   };
 };

@@ -1,6 +1,7 @@
 import { pipeline } from 'node:stream/promises';
 import { logger } from '../config/logger.js';
 import { openImage, removeImage, setImage } from '../services/branding.service.js';
+import { openFirmLogo } from '../services/firm.service.js';
 import { brandImageVersion } from '../services/settings.service.js';
 import { contentDisposition } from '../services/storage/disposition.js';
 import { localDriver } from '../services/storage/local.js';
@@ -12,8 +13,10 @@ export const setBrandImage = (slot) => async (req, res) => ok(res, await setImag
 export const removeBrandImage = (slot) => async (req, res) => ok(res, await removeImage(req, slot), { message: 'Image removed' });
 
 async function send(res, stream) {
-  // An uploaded file must never run as a page of this site, whatever is inside it.
-  res.set('Content-Security-Policy', "default-src 'none'; sandbox");
+  // An uploaded file must never run as a page of this site, whatever is inside it. Chrome refuses
+  // to show a PDF in a sandbox; a PDF has its own viewer and cannot act as this site anyway.
+  const isPdf = res.get('Content-Type')?.startsWith('application/pdf');
+  res.set('Content-Security-Policy', `default-src 'none'${isPdf ? '' : '; sandbox'}`);
   try {
     await pipeline(stream, res);
   } catch (err) {
@@ -31,6 +34,15 @@ export async function brandImage(req, res) {
     // The app may be served from a different domain than the API.
     'Cross-Origin-Resource-Policy': 'cross-origin',
   });
+  await send(res, stream);
+}
+
+export async function firmLogo(req, res) {
+  const { companyId, name } = req.params;
+  if (!/^[a-f\d]{24}$/i.test(companyId)) throw ApiError.notFound('Image not found');
+  const { type, stream } = await openFirmLogo(companyId, name);
+  // Every upload gets a new address, so this one never changes.
+  res.set({ 'Content-Type': type, 'Cache-Control': 'public, max-age=31536000, immutable', 'Cross-Origin-Resource-Policy': 'cross-origin' });
   await send(res, stream);
 }
 

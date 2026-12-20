@@ -1,3 +1,4 @@
+import { platformRoles } from '../services/role.service.js';
 import * as platform from '../services/platform.service.js';
 import { pageMeta, parseListQuery } from '../utils/pagination.js';
 import { created, ok } from '../utils/response.js';
@@ -30,11 +31,11 @@ export const resendStaffInvite = async (req, res) => {
   ok(res, null, { message: 'Invitation re-sent' });
 };
 
-export const listRoles = async (_req, res) => ok(res, await platform.listRoles());
-export const createRole = async (req, res) => created(res, await platform.createRole(req, req.body), 'Role created');
-export const updateRole = async (req, res) => ok(res, await platform.updateRole(req, req.params.id, req.body), { message: 'Role saved' });
+export const listRoles = async (_req, res) => ok(res, await platformRoles.list());
+export const createRole = async (req, res) => created(res, await platformRoles.create(req, req.body), 'Role created');
+export const updateRole = async (req, res) => ok(res, await platformRoles.update(req, req.params.id, req.body), { message: 'Role saved' });
 export const removeRole = async (req, res) => {
-  await platform.deleteRole(req, req.params.id);
+  await platformRoles.remove(req, req.params.id);
   ok(res, null, { message: 'Role deleted' });
 };
 

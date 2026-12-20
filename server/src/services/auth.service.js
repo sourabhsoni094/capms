@@ -1,10 +1,12 @@
+import { requestContext } from '../config/context.js';
 import bcrypt from 'bcryptjs';
 import { ACCESS_LEVEL, COMPANY_STATUS, ROLES, USER_STATUS } from '@capms/shared';
 import { env } from '../config/env.js';
-import { Company, LoginHistory, OneTimeToken, OTT_TYPES, RefreshToken, Role, User } from '../models/index.js';
+import { Company, LoginHistory, OneTimeToken, OTT_TYPES, RefreshToken, User } from '../models/index.js';
 import { LOCK_MINUTES, MAX_FAILED_LOGINS } from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
 import { randomOtp, randomToken, safeEqualHex, sha256 } from '../utils/crypto.js';
+import { createFirmDefaults } from './firmDefaults.js';
 import { emails } from './email.service.js';
 import { resolvePermissions } from './permission.service.js';
 import * as tokens from './token.service.js';
@@ -55,8 +57,9 @@ async function findValidToken(raw, type) {
   return record;
 }
 
-const recordLogin = (req, { user, email, success, reason }) =>
-  LoginHistory.create({
+/** Goes to the person's own sign-in history and to the platform audit log. */
+async function recordLogin(req, { user, email, success, reason }) {
+  await LoginHistory.create({
     userId: user?._id ?? null,
     companyId: user?.companyId ?? null,
     email: email ?? user?.email,
@@ -65,6 +68,8 @@ const recordLogin = (req, { user, email, success, reason }) =>
     ip: req.ip,
     userAgent: (req.get('user-agent') || '').slice(0, 512),
   }).catch(() => {});
+  await audit(req, success ? 'auth.login' : 'auth.login_failed', { actor: user, meta: success ? {} : { email: email ?? user?.email, reason } });
+}
 
 /**
  * Gate checks shared by login and refresh. Returns the company (or null for admins).
@@ -206,6 +211,7 @@ export async function verifyTwoFactor(req, res, { challengeToken, code }) {
     record.attempts += 1;
     if (record.attempts >= MAX_2FA_ATTEMPTS) record.usedAt = new Date();
     await record.save();
+    await recordLogin(req, { user: await User.findById(record.userId), success: false, reason: 'bad_code' });
     throw ApiError.unauthorized(
       record.usedAt ? 'Too many incorrect codes. Please sign in again.' : 'Incorrect code',
       { code: 'INVALID_OTP' },
@@ -265,12 +271,14 @@ export async function logoutAll(req, res) {
   await audit(req, 'auth.logout_all');
 }
 
+/** A link to choose a new password, for 15 minutes. */
+export const passwordLink = async (user) => link('/reset-password', await createOneTimeToken(user._id, OTT_TYPES.PASSWORD_RESET));
+
 export async function forgotPassword({ email }) {
   const user = await User.findOne({ email, status: USER_STATUS.ACTIVE });
   // Always succeed so the endpoint can't be used to discover registered emails.
   if (!user) return;
-  const raw = await createOneTimeToken(user._id, OTT_TYPES.PASSWORD_RESET);
-  await emails.passwordReset({ to: user.email, name: user.name, link: link('/reset-password', raw) });
+  await emails.passwordReset({ to: user.email, name: user.name, link: await passwordLink(user) });
 }
 
 export async function resetPassword(req, { token, password }) {
@@ -345,6 +353,7 @@ export async function registerCompany(req, { companyName, name, email, phone, pa
     if (err.code === 11000) throw ApiError.conflict('An account with this email already exists', { code: 'EMAIL_TAKEN' });
     throw err;
   }
+  await requestContext.runUnscoped(() => createFirmDefaults(company._id, user._id));
   const raw = await createOneTimeToken(user._id, OTT_TYPES.EMAIL_VERIFY);
   await emails.verifyEmail({ to: email, name, link: link('/verify-email', raw) });
   await audit(req, 'company.registered', { actor: user, entity: 'Company', entityId: company._id });
@@ -376,34 +385,6 @@ export async function resendVerification({ email }) {
 }
 
 /** Company invites an employee. Runs inside the company's tenant context. */
-export async function inviteUser(req, { name, email, roleId }) {
-  if (await User.exists({ email }).setOptions({ withDeleted: true })) {
-    throw ApiError.conflict('A user with this email already exists', { code: 'EMAIL_TAKEN' });
-  }
-  if (roleId && !(await Role.exists({ _id: roleId, scope: 'company' }))) {
-    throw ApiError.badRequest('Role not found', { code: 'ROLE_NOT_FOUND' });
-  }
-  const user = await User.create({
-    name,
-    email,
-    role: ROLES.EMPLOYEE,
-    roleId: roleId || null,
-    status: USER_STATUS.INVITED,
-    companyId: req.user.companyId,
-    createdBy: req.user._id,
-  });
-  await sendInvite(user, req.company);
-  await audit(req, 'user.invited', { entity: 'User', entityId: user._id, meta: { email } });
-  return user.toSafeJSON();
-}
-
-export async function resendInvite(req, userId) {
-  const user = await User.findOne({ _id: userId, status: USER_STATUS.INVITED });
-  if (!user) throw ApiError.notFound('Pending invite not found');
-  await sendInvite(user, req.company);
-}
-
-/** `company` only needs a name, so platform staff invites can pass the platform itself. */
 export async function sendInvite(user, company) {
   const raw = await createOneTimeToken(user._id, OTT_TYPES.INVITE);
   await emails.invite({ to: user.email, name: user.name, companyName: company.name, link: link('/accept-invite', raw) });

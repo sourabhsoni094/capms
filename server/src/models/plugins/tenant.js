@@ -85,11 +85,10 @@ export function tenantPlugin(schema, { required = true } = {}) {
     }
   });
 
-  schema.pre('insertMany', function scopeInsertMany(next, docs) {
+  schema.pre('insertMany', function scopeInsertMany(docs) {
     const ctx = requestContext.get();
     if (ctx?.companyId && !ctx.bypassTenant) {
       for (const d of docs) d.companyId = ctx.companyId;
     }
-    next();
   });
 }

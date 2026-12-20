@@ -5,12 +5,12 @@ import { renderReceipt } from '../services/billing/receipt.service.js';
 import { getProvider } from '../services/billing/providers/index.js';
 import { PlanPayment } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
+import { sendCsv } from '../utils/csv.js';
 import { ok } from '../utils/response.js';
 import { pageMeta, parseListQuery } from '../utils/pagination.js';
 import { audit } from '../services/audit.service.js';
+import { updateFirmDetails } from '../services/firm.service.js';
 import { settings } from '../services/settings.service.js';
-
-const BOM = String.fromCharCode(0xfeff);
 
 /* ---------- company (owner) ---------- */
 
@@ -23,6 +23,11 @@ export const scheduleChange = async (req, res) => ok(res, await billing.schedule
 export const clearChange = async (req, res) => ok(res, await billing.clearScheduledChange(req), { message: 'Scheduled change cancelled' });
 export const cancel = async (req, res) => ok(res, await billing.setCancelAtPeriodEnd(req, true), { message: 'Your plan will end at the end of the current period' });
 export const resume = async (req, res) => ok(res, await billing.setCancelAtPeriodEnd(req, false), { message: 'Your plan will continue' });
+
+export const updateDetails = async (req, res) => {
+  await updateFirmDetails(req, req.body);
+  ok(res, await billing.getState(req), { message: 'Billing details saved' });
+};
 
 export const myPayments = async (req, res) => {
   const q = parseListQuery(req.query);
@@ -85,9 +90,8 @@ export const adminGet = async (req, res) => ok(res, await adminPayments.getPayme
 
 export const adminExport = async (req, res) => {
   const csv = await adminPayments.exportPaymentsCsv(adminFilters(req));
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="plan-payments-${new Date().toISOString().slice(0, 10)}.csv"`);
-  res.send(`${BOM}${csv}`);
+  await audit(req, 'payments.exported');
+  sendCsv(res, 'plan-payments', csv);
 };
 
 export const adminRefund = async (req, res) => {

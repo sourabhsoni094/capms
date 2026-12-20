@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { Company, Plan } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
 import { escapeRegex } from '../utils/pagination.js';
-import { audit } from './audit.service.js';
+import { audit, changesBetween } from './audit.service.js';
 import { syncCompaniesOnPlan } from './entitlement.service.js';
 
 const ACTIVE_SUB = { $in: ['active', 'trial'] };
@@ -69,6 +69,7 @@ export async function createPlan(req, data) {
   return getPlan(plan._id);
 }
 
+const AUDITED_FIELDS = ['name', 'description', 'priceMonthly', 'priceYearly', 'currency', 'trialDays', 'maxEmployees', 'maxClients', 'storageGb', 'features', 'status', 'displayOrder', 'isPopular'];
 const ENTITLEMENT_FIELDS = ['modules', 'maxEmployees', 'maxClients', 'storageGb'];
 
 export async function updatePlan(req, id, data) {
@@ -89,6 +90,7 @@ export async function updatePlan(req, id, data) {
     meta: {
       name: plan.name,
       companiesUpdated,
+      changes: changesBetween(before, plan.toObject(), AUDITED_FIELDS),
       ...(JSON.stringify(before.modules) !== JSON.stringify(plan.modules) && {
         modulesAdded: plan.modules.filter((m) => !before.modules.includes(m)),
         modulesRemoved: before.modules.filter((m) => !plan.modules.includes(m)),
@@ -99,9 +101,9 @@ export async function updatePlan(req, id, data) {
 }
 
 export async function setPlanStatus(req, id, status) {
-  const plan = await Plan.findByIdAndUpdate(id, { status, updatedBy: req.user._id }, { new: true });
+  const plan = await Plan.findByIdAndUpdate(id, { status, updatedBy: req.user._id }, { returnDocument: 'after' });
   if (!plan) throw ApiError.notFound('Plan not found');
-  await audit(req, `plan.${status === 'active' ? 'activated' : 'deactivated'}`, { entity: 'Plan', entityId: plan._id });
+  await audit(req, `plan.${status === 'active' ? 'activated' : 'deactivated'}`, { entity: 'Plan', entityId: plan._id, meta: { name: plan.name } });
   return getPlan(plan._id);
 }
 
