@@ -1,7 +1,8 @@
+
 {
   "version": 2,
   "framework": "vite",
-  "installCommand": "npm ci",
+  "installCommand": "npm ci --include=dev",
   "buildCommand": "npm run build --workspace @capms/client",
   "outputDirectory": "client/dist",
   "functions": {
