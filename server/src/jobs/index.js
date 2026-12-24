@@ -70,9 +70,44 @@ export function startJobs() {
 
   // Housekeeping: drop used one-time tokens older than a day (TTL index handles expired ones).
   cron.schedule('15 3 * * *', () =>
-    requestContext.runUnscoped(async () => {
-      const res = await OneTimeToken.deleteMany({ usedAt: { $lt: new Date(Date.now() - 86_400_000) } });
-      logger.info({ deleted: res.deletedCount }, 'job: one-time token cleanup');
-    }).catch((err) => logger.error({ err }, 'job failed: token cleanup')),
+    cleanupTokens()
+      .then((stats) => logger.info(stats, 'job: one-time token cleanup'))
+      .catch((err) => logger.error({ err }, 'job failed: token cleanup')),
   );
+}
+
+async function cleanupTokens() {
+  const res = await requestContext.runUnscoped(() => OneTimeToken.deleteMany({ usedAt: { $lt: new Date(Date.now() - 86_400_000) } }));
+  return { deleted: res.deletedCount };
+}
+
+/** Every job, in the order a day needs them. Each is safe to run late or more than once. */
+const ALL_JOBS = {
+  billing: runBillingJobs,
+  autoClockOut,
+  leaveYears: openLeaveYears,
+  driveTrash: emptyTrash,
+  repeatTasks,
+  taskReminders: remindTasks,
+  invoiceReminders: remindClients,
+  tokenCleanup: cleanupTokens,
+};
+
+/**
+ * Runs every job once, one after another, for hosts with no long-running server (Vercel Cron
+ * calls it daily). One failing job does not stop the rest.
+ */
+export async function runAllJobs() {
+  await ensureSettings();
+  const results = {};
+  for (const [name, job] of Object.entries(ALL_JOBS)) {
+    try {
+      results[name] = await job();
+    } catch (err) {
+      logger.error({ err }, `job failed: ${name}`);
+      results[name] = { failed: true };
+    }
+  }
+  logger.info(results, 'jobs: daily run');
+  return results;
 }

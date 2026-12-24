@@ -2,7 +2,7 @@
 
 Practice management for Chartered Accountant firms. The platform **Admin** sells plans; **Company** accounts (CA firms) run their staff, clients, work and billing; **Employees** do their daily work.
 
-The task list is in [ROADMAP.md](ROADMAP.md). To put it on a server, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+The task list is in [ROADMAP.md](ROADMAP.md). To put it on a server, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); for Vercel, see [docs/VERCEL.md](docs/VERCEL.md).
 
 Build order (changed at the owner's request): **Admin panel first, module by module, then Company, then Employee.**
 

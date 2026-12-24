@@ -1,0 +1,25 @@
+# Never uploaded to Vercel. The API bundle traces the whole server/ folder (the local upload
+# driver resolves a path inside it), so anything here would otherwise ship inside the function.
+
+# Secrets: set them in Vercel's Environment Variables instead.
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Local data and build output
+node_modules
+**/node_modules
+client/dist
+server/uploads
+uploads
+backups
+*.log
+
+# Tests and Docker-only files
+server/tests
+client/src/test
+coverage
+docker
+docker-compose*.yml
+**/Dockerfile

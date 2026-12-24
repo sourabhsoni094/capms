@@ -33,6 +33,8 @@ const schema = z.object({
   S3_SECRET_ACCESS_KEY: z.string().optional().default(''),
   S3_FORCE_PATH_STYLE: bool.default(false),
   LOG_LEVEL: z.string().optional(),
+  /** Unlocks GET /api/v1/cron/daily, which runs the scheduled jobs. Vercel Cron sends it. Unset = route off. */
+  CRON_SECRET: z.string().min(16, 'CRON_SECRET must be at least 16 chars').optional().or(z.literal('')),
   // Billing and platform details: defaults until saved in System Settings.
   PAYMENT_PROVIDER: z.enum(['mock', 'razorpay']).default('mock'),
   RAZORPAY_KEY_ID: z.string().optional().default(''),

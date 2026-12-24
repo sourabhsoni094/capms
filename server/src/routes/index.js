@@ -19,7 +19,12 @@ import billingRoutes from './billing.routes.js';
 import { publicList as publicPlans } from '../controllers/plan.controller.js';
 import * as files from '../controllers/file.controller.js';
 import { getPublic as publicSettings } from '../controllers/settings.controller.js';
+import { env } from '../config/env.js';
+import { runAllJobs } from '../jobs/index.js';
+import { ApiError } from '../utils/ApiError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { safeEqualHex, sha256 } from '../utils/crypto.js';
+import { ok } from '../utils/response.js';
 
 const r = Router();
 
@@ -52,5 +57,16 @@ r.get('/settings/branding/:slot', asyncHandler(files.brandImage));
 r.get('/settings/firm-logo/:companyId/:name', asyncHandler(files.firmLogo));
 // Links made by storage.signedUrl() for the local driver. The signed token is the permission.
 r.get('/files/:token', asyncHandler(files.signedFile));
+
+// Scheduled jobs, for hosts with no long-running server. Vercel Cron sends "Bearer <CRON_SECRET>".
+// Without CRON_SECRET the route does not exist.
+r.get(
+  '/cron/daily',
+  asyncHandler(async (req, res) => {
+    if (!env.CRON_SECRET) throw ApiError.notFound();
+    if (!safeEqualHex(sha256(req.get('authorization') || ''), sha256(`Bearer ${env.CRON_SECRET}`))) throw ApiError.unauthorized();
+    ok(res, await runAllJobs(), { message: 'Jobs finished' });
+  }),
+);
 
 export default r;
